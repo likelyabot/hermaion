@@ -32,3 +32,7 @@ jobs:
         run: |
           mnemosyne --help
           python -m mnemosyne --help
+      - name: Example wiki validation
+        run: |
+          mnemosyne doctor --root examples/home-lab-demo
+          mnemosyne lint --root examples/home-lab-demo
