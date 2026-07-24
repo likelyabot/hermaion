@@ -159,10 +159,13 @@ def init(
         "# Mnemosyne Agent Instructions\n\n"
         "This directory is a Mnemosyne instance.\n\n"
         "Use the `mnemosyne` CLI for all operations:\n\n"
+        "- ``mnemosyne init`` — initialize a new instance\n"
         "- ``mnemosyne doctor`` — inspect instance health\n"
-        "- ``mnemosyne lint`` — validate knowledge and structure\n"
-        "- ``mnemosyne search QUERY`` — find relevant pages\n\n"
-        "Do not write knowledge pages directly; use the validated CLI interface.\n",
+        "- ``mnemosyne lint`` — validate knowledge and structure\n\n"
+        "Do not write knowledge pages directly; use the validated CLI interface.\n"
+        "\n"
+        "Search and validated write operations are planned for later phases "
+        "and are not available in Phase 1.\n",
         encoding="utf-8",
     )
 
@@ -172,7 +175,32 @@ def init(
     # Hermes integration stub
     _write_hermes_skill(target / "integrations" / "hermes")
 
-    # Initialize Git
+    # --- Validate before committing ---
+    try:
+        diagnostics = lint_root(target)
+        errors = [d for d in diagnostics if d.severity == Severity.ERROR]
+        if errors:
+            typer.echo(
+                f"Error: Lint found {len(errors)} error(s) in the generated instance. "
+                "Initialization aborted.",
+                err=True,
+            )
+            for err in errors:
+                typer.echo(f"  {err.message}", err=True)
+            typer.echo(
+                f"Partial instance left at {target} for inspection. Remove it manually if desired.",
+                err=True,
+            )
+            raise typer.Exit(1)
+    except Exception as lint_exc:
+        typer.echo(f"Error: Lint failed during initialization: {lint_exc}", err=True)
+        typer.echo(
+            f"Partial instance left at {target} for inspection. Remove it manually if desired.",
+            err=True,
+        )
+        raise typer.Exit(1)
+
+    # Initialize Git only after validation passes
     git_env = os.environ.copy()
     git_env["GIT_CONFIG_GLOBAL"] = "/dev/null"
     git_env["GIT_CONFIG_SYSTEM"] = "/dev/null"
@@ -199,23 +227,11 @@ def init(
         typer.echo(f"Error: Failed to initialize Git repository: {exc}", err=True)
         raise typer.Exit(1)
 
-    # Run lint before finalizing
-    try:
-        diagnostics = lint_root(target)
-        errors = [d for d in diagnostics if d.severity == Severity.ERROR]
-        if errors:
-            typer.echo(
-                f"Warning: Lint found {len(errors)} error(s) in the initialized instance:", err=True
-            )
-            for err in errors:
-                typer.echo(f"  {err.message}", err=True)
-    except Exception:
-        pass  # Lint errors during init are non-fatal for now
-
     typer.echo(f"Initialized Mnemosyne instance at {target}")
     typer.echo(f"  Environment: {environment}")
     typer.echo(f"  Name: {name}")
     typer.echo("  Schema: 0.1")
+    typer.echo(f"  Lint:   {len(diagnostics)} warning(s), 0 error(s)")
 
 
 # ---------------------------------------------------------------------------
