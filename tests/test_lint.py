@@ -174,7 +174,7 @@ No classification here.
 
 
 def test_source_not_in_registry(tmp_path: Path) -> None:
-    """B06: Page cites source not in registry — warning."""
+    """B06: Page cites source not in registry — ERROR (missing evidence)."""
     wiki = tmp_path / "wiki"
     wiki.mkdir()
 
@@ -208,8 +208,10 @@ Content.
     (wiki / "knowledge" / "services" / "test.md").write_text(page_content)
 
     diagnostics = lint_root(wiki)
-    source_warnings = [d for d in diagnostics if "SOURCE_NOT_FOUND" in d.code]
-    assert len(source_warnings) >= 1
+    source_errors = [
+        d for d in diagnostics if d.code == "SOURCE_NOT_FOUND" and d.severity == Severity.ERROR
+    ]
+    assert len(source_errors) >= 1
 
 
 def test_related_path_not_found(tmp_path: Path) -> None:

@@ -10,6 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from mnemosyne.errors import ValidationError
+from mnemosyne.path_safety import PathSafetyError
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -55,28 +56,78 @@ def _validate_origin_id(value: str) -> str:
 
 
 def _validate_source_id(value: str) -> str:
-    """Validate src-YYYYMMDD-XXXXXXXX format."""
+    """Validate src-YYYYMMDD-XXXXXXXX format with calendar-date check."""
     if not isinstance(value, str):
         raise ValueError(f"Source ID must be a string, got {type(value).__name__}")
     if not SOURCE_ID_PATTERN.match(value):
         raise ValueError(f"Invalid source_id format: '{value}' (expected src-YYYYMMDD-XXXXXXXX)")
+    # Validate the date portion is a real calendar date
+    _validate_id_date(value, "source_id")
     return value
 
 
+def _validate_transaction_id(value: str) -> str:
+    """Validate txn-YYYYMMDD-HHMMSS-XXXXXXXX format with date/time checks."""
+    if not TRANSACTION_ID_PATTERN.match(value):
+        raise ValueError(
+            f"Invalid transaction_id format: '{value}' (expected txn-YYYYMMDD-HHMMSS-XXXXXXXX)"
+        )
+    # Validate the date and time portions
+    _validate_id_datetime(value, "transaction_id")
+    return value
+
+
+def _validate_id_date(id_str: str, label: str) -> None:
+    """Validate that the YYYYMMDD portion of an ID represents a real calendar date."""
+    try:
+        date_part = id_str[4:12]  # Extract YYYYMMDD after 'src-'
+        year = int(date_part[:4])
+        month = int(date_part[4:6])
+        day = int(date_part[6:8])
+        date(year, month, day)  # Raises ValueError for invalid dates
+    except (ValueError, IndexError) as exc:
+        raise ValueError(f"Invalid {label} date '{date_part}': not a valid calendar date") from exc
+
+
+def _validate_id_datetime(id_str: str, label: str) -> None:
+    """Validate the YYYYMMDD-HHMMSS portion of a transaction ID."""
+    date_part = ""
+    try:
+        date_part = id_str[4:12]  # YYYYMMDD after 'txn-'
+        time_part = id_str[13:19]  # HHMMSS
+        year = int(date_part[:4])
+        month = int(date_part[4:6])
+        day = int(date_part[6:8])
+        hour = int(time_part[:2])
+        minute = int(time_part[2:4])
+        second = int(time_part[4:6])
+        date(year, month, day)
+        if not (0 <= hour <= 23):
+            raise ValueError(f"Invalid hour {hour}")
+        if not (0 <= minute <= 59):
+            raise ValueError(f"Invalid minute {minute}")
+        if not (0 <= second <= 59):
+            raise ValueError(f"Invalid second {second}")
+    except (ValueError, IndexError) as exc:
+        raise ValueError(f"Invalid {label} date/time: '{date_part}' — {exc}") from exc
+
+
 def _validate_related_path(value: str) -> str:
-    """Validate that a related path is safe and portable."""
+    """Validate that a related path is safe and portable.
+
+    This performs static checks only (no filesystem access).  Full
+    filesystem-level checks (symlinks, containment) are done in
+    :func:`mnemosyne.path_safety.validate_repo_relative_path`.
+    """
     if not isinstance(value, str):
         raise ValueError(f"Related path must be a string, got {type(value).__name__}")
-    # Reject absolute paths
-    if value.startswith("/"):
-        raise ValueError(f"Related path must not be absolute: '{value}'")
-    # Reject .. traversal
-    parts = value.split("/")
-    if ".." in parts:
-        raise ValueError(f"Related path must not contain '..' traversal: '{value}'")
-    # Reject empty segments
-    if "" in parts[:-1]:  # allow trailing empty from trailing slash
-        raise ValueError(f"Related path contains empty segments: '{value}'")
+    # Delegate to the shared static validator
+    try:
+        from mnemosyne.path_safety import _validate_static
+
+        _validate_static(value, label="related path")
+    except PathSafetyError as exc:
+        raise ValueError(str(exc)) from exc
     return value
 
 
@@ -309,10 +360,7 @@ class Observation(BaseModel):
     @field_validator("transaction_id")
     @classmethod
     def _validate_txn_id(cls, v: str) -> str:
-        if not TRANSACTION_ID_PATTERN.match(v):
-            raise ValueError(
-                f"Invalid transaction_id format: '{v}' (expected txn-YYYYMMDD-HHMMSS-XXXXXXXX)"
-            )
+        _validate_transaction_id(v)
         return v
 
 
@@ -364,9 +412,13 @@ class SourceRecord(BaseModel):
         # Must be repository-relative and under raw/
         if not v.startswith("raw/"):
             raise ValueError(f"Source path must be repository-relative under raw/, got '{v}'")
-        # Reject absolute paths and traversal
-        if v.startswith("/") or ".." in v.split("/"):
-            raise ValueError(f"Source path must not be absolute or contain traversal: '{v}'")
+        # Use static checks from path_safety
+        try:
+            from mnemosyne.path_safety import _validate_static
+
+            _validate_static(v, label="source path")
+        except PathSafetyError as exc:
+            raise ValueError(str(exc)) from exc
         return v
 
     @model_validator(mode="after")

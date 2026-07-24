@@ -21,6 +21,7 @@ from mnemosyne.models import (
     _validate_related_path,
     validate_project_archive_status,
 )
+from mnemosyne.path_safety import PathSafetyError, validate_repo_relative_path
 
 # ---------------------------------------------------------------------------
 # Diagnostic model
@@ -165,12 +166,38 @@ class Linter:
         if hasattr(self, "_registry"):
             for src in self._registry.sources:
                 raw_path = self.root / src.path
+
+                # Symlink checks for raw sources
+                try:
+                    validate_repo_relative_path(
+                        src.path,
+                        root=self.root,
+                        required_prefix="raw",
+                        allow_symlinks=False,
+                        label="registry source path",
+                    )
+                except PathSafetyError as exc:
+                    self._error(
+                        str(registry_path),
+                        f"sources[].path:{src.path}",
+                        "SOURCE_PATH_SYMLINK",
+                        f"Raw source path rejected: {exc}",
+                    )
+                    continue
+
                 if not raw_path.exists():
                     self._error(
                         str(registry_path),
                         f"sources[].path:{src.path}",
                         "SOURCE_PATH_MISSING",
                         f"Raw file for '{src.source_id}' not found: {src.path}",
+                    )
+                elif raw_path.is_dir():
+                    self._error(
+                        str(registry_path),
+                        f"sources[].path:{src.path}",
+                        "SOURCE_PATH_IS_DIR",
+                        f"Raw path for '{src.source_id}' is a directory, not a file: {src.path}",
                     )
                 else:
                     actual_hash = _file_sha256(raw_path)
@@ -228,11 +255,11 @@ class Linter:
                 known_ids = {s.source_id for s in self._registry.sources}
                 for sid in page.sources:
                     if sid not in known_ids:
-                        self._warning(
+                        self._error(
                             rel,
                             "frontmatter.sources",
                             "SOURCE_NOT_FOUND",
-                            f"Source ID '{sid}' not found in registry",
+                            f"Source ID '{sid}' not found in registry — missing evidence for {page.verification} page",
                         )
 
         # Classification check
@@ -248,10 +275,10 @@ class Linter:
                     "Page is missing classification",
                 )
 
-        # Related paths check
+        # Related paths check — use path_safety for filesystem-level checks
         if page.related:
             for ref in page.related:
-                # Check path safety
+                # Static validation (already done in model, but catch edge cases)
                 try:
                     _validate_related_path(ref)
                 except ValueError as exc:
@@ -262,18 +289,25 @@ class Linter:
                         f"Related path is invalid: {exc}",
                     )
                     continue
-                ref_path = self.root / ref
-                # Check for symlinks escaping repo
-                if ref_path.exists() and ref_path.is_symlink():
-                    real = ref_path.resolve()
-                    if not str(real).startswith(str(self.root)):
-                        self._error(
-                            rel,
-                            "frontmatter.related",
-                            "RELATED_SYMLINK_ESCAPE",
-                            f"Symlink '{ref}' escapes repository root",
-                        )
+
+                # Filesystem-level path safety
+                try:
+                    validate_repo_relative_path(
+                        ref,
+                        root=self.root,
+                        allow_symlinks=True,
+                        label="related path",
+                    )
+                except PathSafetyError as exc:
+                    self._error(
+                        rel,
+                        "frontmatter.related",
+                        "RELATED_PATH_ESCAPE",
+                        f"Related path safety check failed: {exc}",
+                    )
                     continue
+
+                ref_path = self.root / ref
                 if not ref_path.exists():
                     self._warning(
                         rel,
@@ -359,7 +393,7 @@ class Linter:
                     "Page is missing classification",
                 )
 
-        # Related paths check for projects
+        # Related paths check for projects — use path_safety
         if page.related:
             for ref in page.related:
                 try:
@@ -372,17 +406,25 @@ class Linter:
                         f"Related path is invalid: {exc}",
                     )
                     continue
-                ref_path = self.root / ref
-                if ref_path.exists() and ref_path.is_symlink():
-                    real = ref_path.resolve()
-                    if not str(real).startswith(str(self.root)):
-                        self._error(
-                            rel,
-                            "frontmatter.related",
-                            "RELATED_SYMLINK_ESCAPE",
-                            f"Symlink '{ref}' escapes repository root",
-                        )
+
+                # Filesystem-level path safety
+                try:
+                    validate_repo_relative_path(
+                        ref,
+                        root=self.root,
+                        allow_symlinks=True,
+                        label="related path",
+                    )
+                except PathSafetyError as exc:
+                    self._error(
+                        rel,
+                        "frontmatter.related",
+                        "RELATED_PATH_ESCAPE",
+                        f"Related path safety check failed: {exc}",
+                    )
                     continue
+
+                ref_path = self.root / ref
                 if not ref_path.exists():
                     self._warning(
                         rel,
