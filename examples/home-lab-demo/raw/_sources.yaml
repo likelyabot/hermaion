@@ -1,18 +1,27 @@
 schema_version: "0.1"
 
 origins:
-  origin-example-home-lab-0001:
-    source_type: live-system
+  origin-a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d:
+    source_type: synthetic-demo
     system: "example-home-lab"
     locator: "10.0.0.1"
 
 sources:
-  - source_id: src-20260701-example001
-    origin_id: origin-example-home-lab-0001
+  - source_id: src-20260701-a1b2c3d4
+    origin_id: origin-a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
     path: raw/local/example-lab-info.txt
-    sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    sha256: 15ccd72c8529a5b277760328e172b094b38beb3c870149e10c642d08f54862bf
     observations:
       - observed_at: "2026-07-01T10:00:00-07:00"
         recorded_at: "2026-07-01T10:00:05-07:00"
-        transaction_id: txn-20260701-100000-example01
+        transaction_id: txn-20260701-100000-a1b2c3d4
+        uri: "10.0.0.1"
+  - source_id: src-20260701-e5f6a7b8
+    origin_id: origin-a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+    path: raw/local/example-binary-demo.bin
+    sha256: ced787e23f3ba9a342dd58ad82f143c3f775ff8aef7a8f67050fecc4a1084838
+    observations:
+      - observed_at: "2026-07-01T10:01:00-07:00"
+        recorded_at: "2026-07-01T10:01:05-07:00"
+        transaction_id: txn-20260701-100100-e5f6a7b8
         uri: "10.0.0.1"

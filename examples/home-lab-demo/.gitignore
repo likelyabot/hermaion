@@ -1,0 +1,4 @@
+# Mnemosyne instance ignores
+scratch/
+raw/inbox/
+.mnemosyne/

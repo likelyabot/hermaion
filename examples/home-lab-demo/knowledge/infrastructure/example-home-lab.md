@@ -9,7 +9,9 @@ date_updated: "2026-07-01"
 domain: infrastructure
 classification: internal
 sources:
-  - src-20260701-example001
+  - src-20260701-a1b2c3d4
+related:
+  - knowledge/services/example-web-server.md
 ---
 ## Description
 
