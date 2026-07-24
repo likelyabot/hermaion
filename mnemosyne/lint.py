@@ -18,6 +18,7 @@ from mnemosyne.models import (
     KnowledgePage,
     ProjectPage,
     SourceRegistry,
+    _validate_related_path,
     validate_project_archive_status,
 )
 
@@ -250,7 +251,29 @@ class Linter:
         # Related paths check
         if page.related:
             for ref in page.related:
+                # Check path safety
+                try:
+                    _validate_related_path(ref)
+                except ValueError as exc:
+                    self._error(
+                        rel,
+                        "frontmatter.related",
+                        "RELATED_PATH_INVALID",
+                        f"Related path is invalid: {exc}",
+                    )
+                    continue
                 ref_path = self.root / ref
+                # Check for symlinks escaping repo
+                if ref_path.exists() and ref_path.is_symlink():
+                    real = ref_path.resolve()
+                    if not str(real).startswith(str(self.root)):
+                        self._error(
+                            rel,
+                            "frontmatter.related",
+                            "RELATED_SYMLINK_ESCAPE",
+                            f"Symlink '{ref}' escapes repository root",
+                        )
+                    continue
                 if not ref_path.exists():
                     self._warning(
                         rel,
@@ -336,10 +359,30 @@ class Linter:
                     "Page is missing classification",
                 )
 
-        # Related paths check
+        # Related paths check for projects
         if page.related:
             for ref in page.related:
+                try:
+                    _validate_related_path(ref)
+                except ValueError as exc:
+                    self._error(
+                        rel,
+                        "frontmatter.related",
+                        "RELATED_PATH_INVALID",
+                        f"Related path is invalid: {exc}",
+                    )
+                    continue
                 ref_path = self.root / ref
+                if ref_path.exists() and ref_path.is_symlink():
+                    real = ref_path.resolve()
+                    if not str(real).startswith(str(self.root)):
+                        self._error(
+                            rel,
+                            "frontmatter.related",
+                            "RELATED_SYMLINK_ESCAPE",
+                            f"Symlink '{ref}' escapes repository root",
+                        )
+                    continue
                 if not ref_path.exists():
                     self._warning(
                         rel,

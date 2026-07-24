@@ -33,6 +33,53 @@ TRANSACTION_ID_PATTERN = re.compile(r"^txn-[0-9]{8}-[0-9]{6}-[0-9a-f]{8}$")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
 
+def _validate_origin_id(value: str) -> str:
+    """Validate origin-<UUIDv4> format. Reject uppercase, non-v4, malformed."""
+    if not isinstance(value, str):
+        raise ValueError(f"Origin ID must be a string, got {type(value).__name__}")
+    if not ORIGIN_ID_PATTERN.match(value):
+        raise ValueError(
+            f"Invalid origin_id format: '{value}' (expected origin-<lowercase UUIDv4>)"
+        )
+    # Extract and validate the UUID portion
+    uuid_str = value[len("origin-") :]
+    try:
+        import uuid as _uuid
+
+        parsed = _uuid.UUID(uuid_str)
+    except ValueError as exc:
+        raise ValueError(f"Invalid UUID in origin_id '{value}': {exc}") from exc
+    if parsed.version != 4:
+        raise ValueError(f"origin_id '{value}' contains a non-v4 UUID (version {parsed.version})")
+    return value
+
+
+def _validate_source_id(value: str) -> str:
+    """Validate src-YYYYMMDD-XXXXXXXX format."""
+    if not isinstance(value, str):
+        raise ValueError(f"Source ID must be a string, got {type(value).__name__}")
+    if not SOURCE_ID_PATTERN.match(value):
+        raise ValueError(f"Invalid source_id format: '{value}' (expected src-YYYYMMDD-XXXXXXXX)")
+    return value
+
+
+def _validate_related_path(value: str) -> str:
+    """Validate that a related path is safe and portable."""
+    if not isinstance(value, str):
+        raise ValueError(f"Related path must be a string, got {type(value).__name__}")
+    # Reject absolute paths
+    if value.startswith("/"):
+        raise ValueError(f"Related path must not be absolute: '{value}'")
+    # Reject .. traversal
+    parts = value.split("/")
+    if ".." in parts:
+        raise ValueError(f"Related path must not contain '..' traversal: '{value}'")
+    # Reject empty segments
+    if "" in parts[:-1]:  # allow trailing empty from trailing slash
+        raise ValueError(f"Related path contains empty segments: '{value}'")
+    return value
+
+
 # ---------------------------------------------------------------------------
 # Knowledge page
 # ---------------------------------------------------------------------------
@@ -79,6 +126,28 @@ class KnowledgePage(BaseModel):
             raise ValueError(f"Invalid date format '{v}': expected YYYY-MM-DD") from exc
         return v
 
+    @field_validator("sources", mode="before")
+    @classmethod
+    def _validate_sources(cls, v: Any) -> list[str] | None:
+        if v is None:
+            return None
+        if not isinstance(v, list):
+            raise ValueError("sources must be a list of strings")
+        for sid in v:
+            _validate_source_id(sid)
+        return v
+
+    @field_validator("related", mode="before")
+    @classmethod
+    def _validate_related(cls, v: Any) -> list[str] | None:
+        if v is None:
+            return None
+        if not isinstance(v, list):
+            raise ValueError("related must be a list of strings")
+        for ref in v:
+            _validate_related_path(ref)
+        return v
+
     @model_validator(mode="after")
     def _validate_consistency(self) -> KnowledgePage:
         # unverified requires last_verified: null
@@ -101,12 +170,17 @@ class KnowledgePage(BaseModel):
                     code="MISSING_SOURCES",
                 )
 
-        # live-verified requires a verification date and at least one eligible source
+        # live-verified requires a verification date and at least one source
         if self.verification == "live-verified":
             if not self.last_verified:
                 raise ValidationError(
                     "verification='live-verified' requires a valid last_verified date",
                     code="MISSING_VERIFICATION_DATE",
+                )
+            if not self.sources or len(self.sources) == 0:
+                raise ValidationError(
+                    "verification='live-verified' requires at least one source ID",
+                    code="MISSING_SOURCES",
                 )
 
         # last_tested is valid only for runbooks
@@ -163,6 +237,17 @@ class ProjectPage(BaseModel):
             date.fromisoformat(v)
         except ValueError as exc:
             raise ValueError(f"Invalid date format '{v}': expected YYYY-MM-DD") from exc
+        return v
+
+    @field_validator("related", mode="before")
+    @classmethod
+    def _validate_related(cls, v: Any) -> list[str] | None:
+        if v is None:
+            return None
+        if not isinstance(v, list):
+            raise ValueError("related must be a list of strings")
+        for ref in v:
+            _validate_related_path(ref)
         return v
 
     @model_validator(mode="after")
@@ -257,15 +342,13 @@ class SourceRecord(BaseModel):
     @field_validator("source_id")
     @classmethod
     def _validate_source_id(cls, v: str) -> str:
-        if not SOURCE_ID_PATTERN.match(v):
-            raise ValueError(f"Invalid source_id format: '{v}' (expected src-YYYYMMDD-XXXXXXXX)")
+        _validate_source_id(v)
         return v
 
     @field_validator("origin_id")
     @classmethod
     def _validate_origin_id(cls, v: str) -> str:
-        if not ORIGIN_ID_PATTERN.match(v):
-            raise ValueError(f"Invalid origin_id format: '{v}' (expected origin-UUID)")
+        _validate_origin_id(v)
         return v
 
     @field_validator("sha256")
@@ -286,6 +369,22 @@ class SourceRecord(BaseModel):
             raise ValueError(f"Source path must not be absolute or contain traversal: '{v}'")
         return v
 
+    @model_validator(mode="after")
+    def _validate_lifecycle(self) -> SourceRecord:
+        # superseded state requires superseded_by
+        if self.state == "superseded" and not self.superseded_by:
+            raise ValidationError(
+                f"Source '{self.source_id}' has state='superseded' but is missing superseded_by",
+                code="MISSING_SUPERSEDED_BY",
+            )
+        # superseded_by must not reference self
+        if self.superseded_by == self.source_id:
+            raise ValidationError(
+                f"Source '{self.source_id}' has superseded_by referencing itself",
+                code="SELF_SUPERSEDED_BY",
+            )
+        return self
+
 
 class SourceRegistry(BaseModel):
     """The complete source registry (raw/_sources.yaml)."""
@@ -296,9 +395,12 @@ class SourceRegistry(BaseModel):
 
     @model_validator(mode="after")
     def _validate_registry(self) -> SourceRegistry:
+        # Validate all origin IDs in origins dict
+        for oid in self.origins:
+            _validate_origin_id(oid)
+
         origin_ids = set(self.origins.keys())
 
-        # Validate unique origin IDs (dict keys are inherently unique)
         # Validate unique source IDs
         source_ids: set[str] = set()
         for src in self.sources:
@@ -315,5 +417,21 @@ class SourceRegistry(BaseModel):
                     f"Source '{src.source_id}' references unknown origin '{src.origin_id}'",
                     code="ORIGIN_NOT_FOUND",
                 )
+
+            # superseded_by references an existing source
+            if src.superseded_by is not None:
+                if src.superseded_by not in source_ids:
+                    # Allow forward references — check at the end
+                    pass
+
+        # Second pass: validate superseded_by references
+        for src in self.sources:
+            if src.superseded_by is not None:
+                if src.superseded_by not in source_ids:
+                    raise ValidationError(
+                        f"Source '{src.source_id}' has superseded_by='{src.superseded_by}' "
+                        "which does not exist in the registry",
+                        code="SUPERSEDED_BY_NOT_FOUND",
+                    )
 
         return self
