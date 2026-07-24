@@ -22,7 +22,7 @@ Mnemosyne is designed, implemented, and tested primarily for **Hermes**. Its Mar
 
 ```bash
 # Install
-git clone https://github.com/mnemosyne-project/mnemosyne.git
+git clone https://github.com/likelyabot/mnemosyne.git
 cd mnemosyne
 python -m pip install -e .
 
