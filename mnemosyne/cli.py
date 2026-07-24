@@ -17,7 +17,7 @@ from mnemosyne.errors import (
     LintError,
     RootDiscoveryError,
 )
-from mnemosyne.lint import Diagnostic, Severity, format_diagnostics, lint_root
+from mnemosyne.lint import Severity, format_diagnostics, lint_root
 from mnemosyne.root import discover_root, validate_root
 
 app = typer.Typer(
