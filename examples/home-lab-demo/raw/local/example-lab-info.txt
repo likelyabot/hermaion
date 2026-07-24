@@ -1,0 +1,2 @@
+Synthetic example raw evidence — no real data here.
+This file demonstrates the raw evidence directory structure.
