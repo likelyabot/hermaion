@@ -1,0 +1,18 @@
+schema_version: "0.1"
+
+origins:
+  origin-example-home-lab-0001:
+    source_type: live-system
+    system: "example-home-lab"
+    locator: "10.0.0.1"
+
+sources:
+  - source_id: src-20260701-example001
+    origin_id: origin-example-home-lab-0001
+    path: raw/local/example-lab-info.txt
+    sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    observations:
+      - observed_at: "2026-07-01T10:00:00-07:00"
+        recorded_at: "2026-07-01T10:00:05-07:00"
+        transaction_id: txn-20260701-100000-example01
+        uri: "10.0.0.1"

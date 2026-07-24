@@ -1,0 +1,15 @@
+# Mnemosyne instance configuration — synthetic example
+environment: home
+mnemosyne_version: "0.1.0-alpha"
+instance_name: "Home Lab Demo"
+classification:
+  default: internal
+  enforcement: warn
+freshness:
+  entity_days: 180
+  service_days: 90
+  incident_days: 60
+  project_days: 30
+approvals:
+  create_domain: false
+  edit_critical: false
