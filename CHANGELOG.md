@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Phase 2A: Source registry and immutable evidence domain layer
+- Source registry repository: load, validate, and serialize ``raw/_sources.yaml``
+  deterministically; reject malformed YAML, duplicate IDs, invalid references,
+  and unsafe paths.
+- Origin service: opaque ``origin-<UUIDv4>`` identity, sanitized locators
+  (credentials stripped), provisional origins with ``review_required``, no
+  fuzzy matching or auto-merge.
+- Identifier generation: ``origin-``, ``src-``, ``txn-`` IDs with injectable
+  clock/random/UUID providers for deterministic tests.
+- Exact-byte source inspection: binary-mode reading, SHA-256, text/binary
+  classification, directory/missing-file rejection.
+- Portable raw destination planning: deterministic paths under ``raw/<category>/``,
+  collision-resistant filenames, traversal and Windows-name rejection.
+- Immutable ingestion planning (``IngestionPlan``): domain-decision to staging
+  without live mutation. Covers create-origin, create-source, append-observation,
+  and no-op/rejected actions.
+- Staging layer: writes only to an explicitly supplied isolated directory;
+  verifies staged SHA-256 hashes; never touches live registry or raw tree.
+- Deduplication: same origin + same SHA-256 appends observation; different
+  bytes or different origins create new source records.
+- A → B → A content reversion: original records preserved, observations
+  appended, current-state resolves correctly.
+- Current-content resolution: deterministic ordering by ``observed_at``,
+  ``recorded_at``, ``transaction_id``, ``source_id`` (descending lexical).
+- Secret preflight scanning: integrates ``detect-secrets`` (optional dependency).
+  Text-like content scanned, binary skipped, findings report category/file/line
+  without exposing secret values. High-confidence findings reject the plan.
+- CLI commands: ``mnemosyne source inspect``, ``source verify``,
+  ``ingest --dry-run``, ``origin add --dry-run``.
+  Dry-run is mandatory; production application requires Phase 2B.
+- 91 new tests covering scenarios C01–C08 and lower-level edge cases.
+
 ## [0.1.0a1] — 2026-07-23
 
 ### Added

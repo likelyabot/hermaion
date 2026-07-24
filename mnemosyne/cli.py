@@ -366,6 +366,295 @@ def lint(
 
 
 # ---------------------------------------------------------------------------
+# Phase 2A — Source inspection (read-only)
+# ---------------------------------------------------------------------------
+
+source_app = typer.Typer(
+    help="Source inspection and verification (read-only).",
+)
+app.add_typer(source_app, name="source")
+
+
+@source_app.command()
+def inspect(
+    file_path: Path = typer.Argument(..., help="Path to the source file to inspect."),
+    root: str | None = typer.Option(
+        None,
+        "--root",
+        help="Path to the Mnemosyne wiki root (for path validation).",
+    ),
+    fmt: Literal["text", "json"] = typer.Option(
+        "text",
+        "--format",
+        help="Output format.",
+    ),
+) -> None:
+    """Inspect a source file (read-only).
+
+    Shows file size, SHA-256 hash, and binary/text classification.
+    Does not modify the repository.
+    """
+    from mnemosyne.source_inspection import inspect_source
+
+    wiki_root: Path | None = None
+    if root:
+        try:
+            wiki_root = discover_root(Path(root))
+        except RootDiscoveryError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(1)
+
+    try:
+        inspection = inspect_source(file_path, wiki_root=wiki_root)
+    except FileNotFoundError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
+    except IsADirectoryError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
+    except Exception as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
+
+    if fmt == "json":
+        import json as _json
+
+        typer.echo(
+            _json.dumps(
+                {
+                    "path": str(inspection.path),
+                    "sha256": inspection.sha256,
+                    "size": inspection.size,
+                    "is_binary": inspection.is_binary,
+                    "is_text": inspection.is_text,
+                    "media_type_hint": inspection.media_type_hint,
+                }
+            )
+        )
+    else:
+        typer.echo(f"Path:          {inspection.path}")
+        typer.echo(f"SHA-256:       {inspection.sha256}")
+        typer.echo(f"Size:          {inspection.size} bytes")
+        typer.echo(f"Binary:        {inspection.is_binary}")
+        typer.echo(f"Text:          {inspection.is_text}")
+        typer.echo(f"Media hint:    {inspection.media_type_hint}")
+
+
+@source_app.command()
+def verify(
+    root: str | None = typer.Option(
+        None,
+        "--root",
+        help="Path to the Mnemosyne wiki root.",
+    ),
+    fmt: Literal["text", "json"] = typer.Option(
+        "text",
+        "--format",
+        help="Output format.",
+    ),
+) -> None:
+    """Verify source file hashes against the registry (read-only).
+
+    Checks that every source record's SHA-256 matches the actual file
+    on disk.  Does not modify the repository.
+    """
+    try:
+        wiki_root = _resolve_root(root)
+    except RootDiscoveryError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
+
+    registry_path = wiki_root / "raw" / "_sources.yaml"
+    try:
+        from mnemosyne.registry import load_registry
+
+        registry = load_registry(registry_path)
+    except Exception as exc:
+        typer.echo(f"Error loading registry: {exc}", err=True)
+        raise typer.Exit(2)
+
+    results: list[dict] = []
+    for src in registry.sources:
+        source_file = wiki_root / src.path
+        if not source_file.exists():
+            results.append(
+                {
+                    "source_id": src.source_id,
+                    "path": src.path,
+                    "status": "missing",
+                    "expected_sha256": src.sha256,
+                }
+            )
+            continue
+
+        try:
+            from mnemosyne.registry import verify_source_hash
+
+            actual_hash = verify_source_hash(source_file)
+            match = actual_hash == src.sha256
+            results.append(
+                {
+                    "source_id": src.source_id,
+                    "path": src.path,
+                    "status": "ok" if match else "mismatch",
+                    "expected_sha256": src.sha256,
+                    "actual_sha256": actual_hash,
+                }
+            )
+        except Exception as exc:
+            results.append(
+                {
+                    "source_id": src.source_id,
+                    "path": src.path,
+                    "status": "error",
+                    "error": str(exc),
+                }
+            )
+
+    if fmt == "json":
+        import json as _json
+
+        typer.echo(_json.dumps(results, indent=2))
+    else:
+        for r in results:
+            status_icon = {"ok": "✓", "missing": "✗", "mismatch": "✗", "error": "✗"}.get(
+                r["status"], "?"
+            )
+            typer.echo(f"  {status_icon} {r['source_id']} [{r['status']}] {r['path']}")
+            if r["status"] == "mismatch":
+                typer.echo(f"      Expected: {r['expected_sha256']}")
+                typer.echo(f"      Actual:   {r['actual_sha256']}")
+            elif r["status"] == "error":
+                typer.echo(f"      {r['error']}")
+
+    errors = [r for r in results if r["status"] != "ok"]
+    if errors:
+        typer.echo(f"\n{len(errors)} source(s) failed verification.", err=True)
+        raise typer.Exit(1)
+
+    if not results:
+        typer.echo("No source records to verify.")
+    else:
+        typer.echo(f"\nAll {len(results)} source(s) verified OK.")
+
+
+# ---------------------------------------------------------------------------
+# Phase 2A — Ingestion planning (--dry-run only)
+# ---------------------------------------------------------------------------
+
+
+@source_app.command("ingest")
+def ingest(
+    file_path: Path = typer.Argument(..., help="Path to the source file to ingest."),
+    origin_id: str = typer.Option(..., "--origin", help="Origin ID to associate with this source."),
+    source_type: str = typer.Option(
+        "live-api", "--source-type", help="Source type (e.g. live-api, web-capture)."
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="[REQUIRED] Dry-run mode. Production ingestion requires the Phase 2B transaction engine.",
+    ),
+    root: str | None = typer.Option(
+        None,
+        "--root",
+        help="Path to the Mnemosyne wiki root.",
+    ),
+    fmt: Literal["text", "json"] = typer.Option(
+        "text",
+        "--format",
+        help="Output format.",
+    ),
+) -> None:
+    """Plan source ingestion (--dry-run only).
+
+    Inspects the source file, builds a validated ingestion plan, and
+    reports what would happen.  Does not modify the live repository.
+
+    Production ingestion requires the Phase 2B transaction engine.
+    """
+    if not dry_run:
+        typer.echo(
+            "Error: --dry-run is required. Production ingestion is not available "
+            "until the Phase 2B transaction engine is implemented.",
+            err=True,
+        )
+        raise typer.Exit(1)
+
+    try:
+        wiki_root = _resolve_root(root)
+    except RootDiscoveryError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
+
+    # Load registry
+    registry_path = wiki_root / "raw" / "_sources.yaml"
+    try:
+        from mnemosyne.registry import load_registry
+
+        registry = load_registry(registry_path)
+    except Exception as exc:
+        typer.echo(f"Error loading registry: {exc}", err=True)
+        raise typer.Exit(2)
+
+    # Validate origin exists
+    from mnemosyne.identifiers import validate_origin_id
+
+    try:
+        validate_origin_id(origin_id)
+    except ValueError as exc:
+        typer.echo(f"Error: Invalid origin ID: {exc}", err=True)
+        raise typer.Exit(1)
+
+    # Build planner
+    from mnemosyne.identifiers import SystemClock, SystemRandom
+    from mnemosyne.ingestion import IngestionPlanner
+
+    clock = SystemClock()
+    random = SystemRandom()
+    planner = IngestionPlanner(registry, wiki_root, _clock=clock, _random=random)
+
+    # Inspect and plan
+    try:
+        plan = planner.plan_ingest(
+            source_path=file_path,
+            origin_id=origin_id,
+            source_type=source_type,
+        )
+    except Exception as exc:
+        typer.echo(f"Error planning ingestion: {exc}", err=True)
+        raise typer.Exit(1)
+
+    if fmt == "json":
+        import json as _json
+
+        typer.echo(_json.dumps(plan.to_dict(), indent=2))
+    else:
+        typer.echo("=== Ingestion Plan (dry-run) ===")
+        typer.echo(f"Transaction ID:     {plan.transaction_id}")
+        typer.echo(f"Origin:            {plan.origin_id}")
+        typer.echo(f"Origin action:     {plan.origin_action}")
+        typer.echo(f"Source action:     {plan.source_action.action}")
+        if plan.source_id:
+            typer.echo(f"Source ID:         {plan.source_id}")
+        typer.echo(f"SHA-256:           {plan.input_sha256}")
+        typer.echo(f"Size:              {plan.input_size} bytes")
+        typer.echo(f"Raw file created:  {plan.raw_file_created}")
+        if plan.planned_raw_destination:
+            typer.echo(f"Raw destination:   {plan.planned_raw_destination}")
+        typer.echo(f"Observation:       {plan.observation_appended}")
+        typer.echo(f"Rejected:          {plan.rejected}")
+        if plan.rejection_reason:
+            typer.echo(f"Reason:            {plan.rejection_reason}")
+        if plan.warnings:
+            for w in plan.warnings:
+                typer.echo(f"Warning:           [{w.code}] {w.message}")
+
+    if plan.rejected:
+        raise typer.Exit(1)
+
+
+# ---------------------------------------------------------------------------
 # Template writers
 # ---------------------------------------------------------------------------
 
