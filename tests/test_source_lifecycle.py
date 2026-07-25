@@ -41,6 +41,7 @@ from mnemosyne.origins import (
     sanitize_locator,
 )
 from mnemosyne.path_safety import PathSafetyError
+from mnemosyne.plans import SecretScanResult
 from mnemosyne.registry import (
     compute_registry_sha256,
     load_registry,
@@ -164,6 +165,26 @@ def registry_with_origin(empty_registry, configured_origin_id):
     return path, registry, configured_origin_id
 
 
+@pytest.fixture()
+def clean_scan():
+    """A clean SecretScanResult for tests that need an accepted plan."""
+    return SecretScanResult(
+        clean=True,
+        findings=[],
+        scanner_failed=False,
+        scanner_unavailable=False,
+    )
+
+
+@pytest.fixture()
+def fake_wiki_root(tmp_path: Path) -> Path:
+    """A fake wiki root directory for staging tests."""
+    wiki = tmp_path / "wiki"
+    wiki.mkdir()
+    (wiki / "raw").mkdir()
+    return wiki
+
+
 # ===================================================================
 # C01 — Configured origin
 # ===================================================================
@@ -239,7 +260,7 @@ class TestC02SameBytesSameOrigin:
     """C02 — Capture the same bytes twice from the same origin."""
 
     def test_one_raw_file_and_one_source(
-        self, registry_with_origin, text_file, fixed_clock, fixed_random
+        self, registry_with_origin, text_file, fixed_clock, fixed_random, clean_scan
     ):
         _, registry, origin_id = registry_with_origin
         planner = IngestionPlanner(registry, Path("."), _clock=fixed_clock, _random=fixed_random)
@@ -249,6 +270,7 @@ class TestC02SameBytesSameOrigin:
             source_path=text_file,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         assert plan1.raw_file_created is True
         assert plan1.source_action.action == "create"
@@ -264,6 +286,7 @@ class TestC02SameBytesSameOrigin:
             source_path=text_file,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         assert plan2.raw_file_created is False
         assert plan2.observation_appended is True
@@ -271,7 +294,7 @@ class TestC02SameBytesSameOrigin:
         assert plan2.source_id == source_id
 
     def test_no_duplicate_raw_file(
-        self, registry_with_origin, text_file, fixed_clock, fixed_random
+        self, registry_with_origin, text_file, fixed_clock, fixed_random, clean_scan
     ):
         _, registry, origin_id = registry_with_origin
         planner = IngestionPlanner(registry, Path("."), _clock=fixed_clock, _random=fixed_random)
@@ -280,6 +303,7 @@ class TestC02SameBytesSameOrigin:
             source_path=text_file,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         _first_dest = plan1.planned_raw_destination
 
@@ -289,12 +313,13 @@ class TestC02SameBytesSameOrigin:
             source_path=text_file,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         # Second plan should not create a new raw file
         assert plan2.planned_raw_destination == ""
 
     def test_second_observation_appended(
-        self, registry_with_origin, text_file, fixed_clock, fixed_random
+        self, registry_with_origin, text_file, fixed_clock, fixed_random, clean_scan
     ):
         _, registry, origin_id = registry_with_origin
         planner = IngestionPlanner(registry, Path("."), _clock=fixed_clock, _random=fixed_random)
@@ -303,6 +328,7 @@ class TestC02SameBytesSameOrigin:
             source_path=text_file,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         new_reg = SourceRegistry(**yaml.safe_load(plan1.proposed_registry_yaml))
         assert len(new_reg.sources[0].observations) == 1
@@ -312,6 +338,7 @@ class TestC02SameBytesSameOrigin:
             source_path=text_file,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         final_reg = SourceRegistry(**yaml.safe_load(plan2.proposed_registry_yaml))
         assert len(final_reg.sources[0].observations) == 2
@@ -326,7 +353,7 @@ class TestC03ChangedBytesSameOrigin:
     """C03 — Capture changed bytes from the same origin."""
 
     def test_new_source_id_and_raw(
-        self, registry_with_origin, tmp_files, fixed_clock, fixed_random
+        self, registry_with_origin, tmp_files, fixed_clock, fixed_random, clean_scan
     ):
         file_a = tmp_files / "v1.txt"
         file_a.write_text("Version A", encoding="utf-8")
@@ -340,6 +367,7 @@ class TestC03ChangedBytesSameOrigin:
             source_path=file_a,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         assert plan_a.raw_file_created is True
         source_id_a = plan_a.source_id
@@ -351,13 +379,14 @@ class TestC03ChangedBytesSameOrigin:
             source_path=file_b,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         assert plan_b.raw_file_created is True
         assert plan_b.source_id != source_id_a
         assert plan_b.origin_id == origin_id
 
     def test_original_source_retained(
-        self, registry_with_origin, tmp_files, fixed_clock, fixed_random
+        self, registry_with_origin, tmp_files, fixed_clock, fixed_random, clean_scan
     ):
         file_a = tmp_files / "v1.txt"
         file_a.write_text("Version A", encoding="utf-8")
@@ -371,6 +400,7 @@ class TestC03ChangedBytesSameOrigin:
             source_path=file_a,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         new_reg = SourceRegistry(**yaml.safe_load(plan_a.proposed_registry_yaml))
 
@@ -379,6 +409,7 @@ class TestC03ChangedBytesSameOrigin:
             source_path=file_b,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         final_reg = SourceRegistry(**yaml.safe_load(plan_b.proposed_registry_yaml))
 
@@ -398,7 +429,9 @@ class TestC03ChangedBytesSameOrigin:
 class TestC04Reversion:
     """C04 — A → B → A content reversion."""
 
-    def test_full_reversion(self, registry_with_origin, tmp_files, fixed_clock, fixed_random):
+    def test_full_reversion(
+        self, registry_with_origin, tmp_files, fixed_clock, fixed_random, clean_scan
+    ):
         file_a = tmp_files / "v_a.txt"
         file_a.write_text("Content A", encoding="utf-8")
         file_b = tmp_files / "v_b.txt"
@@ -414,6 +447,7 @@ class TestC04Reversion:
             origin_id=origin_id,
             source_type="live-api",
             observed_at="2026-07-24T12:00:00+00:00",
+            secret_scan_result=clean_scan,
         )
         source_id_a = plan_a1.source_id
         assert source_id_a is not None
@@ -429,6 +463,7 @@ class TestC04Reversion:
             origin_id=origin_id,
             source_type="live-api",
             observed_at="2026-07-24T13:00:00+00:00",
+            secret_scan_result=clean_scan,
         )
         source_id_b = plan_b.source_id
 
@@ -443,6 +478,7 @@ class TestC04Reversion:
             origin_id=origin_id,
             source_type="live-api",
             observed_at="2026-07-24T14:00:00+00:00",
+            secret_scan_result=clean_scan,
         )
 
         # The final observation should be appended to the original A record
@@ -470,7 +506,7 @@ class TestC04Reversion:
         assert b_source.sha256 == hashlib.sha256(b"Content B").hexdigest()
 
     def test_a_record_has_two_observations(
-        self, registry_with_origin, tmp_files, fixed_clock, fixed_random
+        self, registry_with_origin, tmp_files, fixed_clock, fixed_random, clean_scan
     ):
         file_a = tmp_files / "v_a.txt"
         file_a.write_text("Content A", encoding="utf-8")
@@ -486,6 +522,7 @@ class TestC04Reversion:
             origin_id=origin_id,
             source_type="live-api",
             observed_at="2026-07-24T12:00:00+00:00",
+            secret_scan_result=clean_scan,
         )
         reg_a = SourceRegistry(**yaml.safe_load(plan_a1.proposed_registry_yaml))
 
@@ -496,6 +533,7 @@ class TestC04Reversion:
             origin_id=origin_id,
             source_type="live-api",
             observed_at="2026-07-24T13:00:00+00:00",
+            secret_scan_result=clean_scan,
         )
         reg_b = SourceRegistry(**yaml.safe_load(plan_b.proposed_registry_yaml))
 
@@ -506,6 +544,7 @@ class TestC04Reversion:
             origin_id=origin_id,
             source_type="live-api",
             observed_at="2026-07-24T14:00:00+00:00",
+            secret_scan_result=clean_scan,
         )
         final_reg = SourceRegistry(**yaml.safe_load(plan_a2.proposed_registry_yaml))
 
@@ -522,7 +561,14 @@ class TestC05DifferentOrigins:
     """C05 — Capture identical bytes from different origins."""
 
     def test_separate_records_and_files(
-        self, empty_registry, text_file, fixed_uuid, fixed_uuid2, fixed_clock, fixed_random
+        self,
+        empty_registry,
+        text_file,
+        fixed_uuid,
+        fixed_uuid2,
+        fixed_clock,
+        fixed_random,
+        clean_scan,
     ):
         _, registry = empty_registry
 
@@ -545,6 +591,7 @@ class TestC05DifferentOrigins:
             source_path=text_file,
             origin_id=origin_a,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         reg_a = SourceRegistry(**yaml.safe_load(plan_a.proposed_registry_yaml))
 
@@ -553,6 +600,7 @@ class TestC05DifferentOrigins:
             source_path=text_file,
             origin_id=origin_b,
             source_type="web-capture",
+            secret_scan_result=clean_scan,
         )
 
         # Both create separate source records
@@ -567,7 +615,14 @@ class TestC05DifferentOrigins:
         assert len(final_reg.sources) == 2
 
     def test_no_cross_origin_dedup(
-        self, empty_registry, text_file, fixed_uuid, fixed_uuid2, fixed_clock, fixed_random
+        self,
+        empty_registry,
+        text_file,
+        fixed_uuid,
+        fixed_uuid2,
+        fixed_clock,
+        fixed_random,
+        clean_scan,
     ):
         _, registry = empty_registry
         origin_a = generate_origin_id(fixed_uuid)
@@ -588,6 +643,7 @@ class TestC05DifferentOrigins:
             source_path=text_file,
             origin_id=origin_a,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         reg_a = SourceRegistry(**yaml.safe_load(plan_a.proposed_registry_yaml))
 
@@ -596,6 +652,7 @@ class TestC05DifferentOrigins:
             source_path=text_file,
             origin_id=origin_b,
             source_type="web-capture",
+            secret_scan_result=clean_scan,
         )
 
         # Should NOT deduplicate across origins
@@ -666,7 +723,7 @@ class TestC07Immutability:
         expected = hashlib.sha256(binary_file.read_bytes()).hexdigest()
         assert inspection.sha256 == expected
 
-    def test_staging_preserves_hash(self, tmp_files, text_file):
+    def test_staging_preserves_hash(self, tmp_files, text_file, fake_wiki_root):
         content = text_file.read_bytes()
         expected_hash = hashlib.sha256(content).hexdigest()
 
@@ -675,6 +732,7 @@ class TestC07Immutability:
 
         result = stage_ingestion(
             staging_root=staging,
+            wiki_root=fake_wiki_root,
             registry_content=serialize_registry(SourceRegistry()),
             raw_files={"raw/api/test.txt": content},
         )
@@ -685,7 +743,7 @@ class TestC07Immutability:
         staged_file = staging / "raw" / "api" / "test.txt"
         assert staged_file.read_bytes() == content
 
-    def test_existing_raw_hash_unchanged(self, tmp_files, text_file):
+    def test_existing_raw_hash_unchanged(self, tmp_files, text_file, clean_scan):
         """Existing raw files are never overwritten."""
         original_content = b"Original content"
         original_hash = hashlib.sha256(original_content).hexdigest()
@@ -725,6 +783,7 @@ class TestC07Immutability:
             source_path=text_file,
             origin_id="origin-12345678-1234-4123-8123-123456789abc",
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
 
         # The existing raw path should not appear as a planned destination
@@ -1180,12 +1239,13 @@ class TestRegistry:
 class TestStaging:
     """Staging layer."""
 
-    def test_staging_creates_files(self, tmp_files):
+    def test_staging_creates_files(self, tmp_files, fake_wiki_root):
         staging = tmp_files / "staging"
         registry_yaml = serialize_registry(SourceRegistry())
 
         result = stage_ingestion(
             staging_root=staging,
+            wiki_root=fake_wiki_root,
             registry_content=registry_yaml,
             raw_files={"raw/api/test.txt": b"test content"},
         )
@@ -1193,25 +1253,27 @@ class TestStaging:
         assert result.staged_registry_path.exists()
         assert (staging / "raw" / "api" / "test.txt").exists()
 
-    def test_staging_hash_verification(self, tmp_files):
+    def test_staging_hash_verification(self, tmp_files, fake_wiki_root):
         staging = tmp_files / "staging"
         content = b"hash test content"
         expected = hashlib.sha256(content).hexdigest()
 
         result = stage_ingestion(
             staging_root=staging,
+            wiki_root=fake_wiki_root,
             registry_content=serialize_registry(SourceRegistry()),
             raw_files={"raw/api/test.txt": content},
         )
 
         assert result.raw_hashes["raw/api/test.txt"] == expected
 
-    def test_staging_preserves_bytes(self, tmp_files):
+    def test_staging_preserves_bytes(self, tmp_files, fake_wiki_root):
         staging = tmp_files / "staging"
         binary_data = b"\x00\x01\x02\xff\xfe"
 
         _result = stage_ingestion(
             staging_root=staging,
+            wiki_root=fake_wiki_root,
             registry_content=serialize_registry(SourceRegistry()),
             raw_files={"raw/local/binary.bin": binary_data},
         )
@@ -1336,7 +1398,7 @@ class TestIngestionPlan:
     """Ingestion plan properties."""
 
     def test_rejected_plan_for_missing_origin(
-        self, empty_registry, text_file, fixed_clock, fixed_random
+        self, empty_registry, text_file, fixed_clock, fixed_random, clean_scan
     ):
         _, registry = empty_registry
         planner = IngestionPlanner(registry, Path("."), _clock=fixed_clock, _random=fixed_random)
@@ -1344,11 +1406,14 @@ class TestIngestionPlan:
             source_path=text_file,
             origin_id="origin-00000000-0000-4000-8000-000000000000",
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         assert plan.rejected is True
         assert plan.origin_action == "no-op/rejected"
 
-    def test_plan_has_starting_hash(self, empty_registry, text_file, fixed_clock, fixed_random):
+    def test_plan_has_starting_hash(
+        self, empty_registry, text_file, fixed_clock, fixed_random, clean_scan
+    ):
         _, registry = empty_registry
         origin_id = "origin-12345678-1234-4123-8123-123456789abc"
         registry.origins[origin_id] = Origin(source_type="live-api", review_required=False)
@@ -1358,10 +1423,11 @@ class TestIngestionPlan:
             source_path=text_file,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         assert plan.starting_registry_hash == compute_registry_sha256(registry)
 
-    def test_plan_to_dict(self, empty_registry, text_file, fixed_clock, fixed_random):
+    def test_plan_to_dict(self, empty_registry, text_file, fixed_clock, fixed_random, clean_scan):
         _, registry = empty_registry
         origin_id = "origin-12345678-1234-4123-8123-123456789abc"
         registry.origins[origin_id] = Origin(source_type="live-api", review_required=False)
@@ -1371,6 +1437,7 @@ class TestIngestionPlan:
             source_path=text_file,
             origin_id=origin_id,
             source_type="live-api",
+            secret_scan_result=clean_scan,
         )
         d = plan.to_dict()
         assert isinstance(d, dict)
