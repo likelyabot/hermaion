@@ -38,7 +38,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CLI commands: ``mnemosyne source inspect``, ``source verify``,
   ``ingest --dry-run``, ``origin add --dry-run``.
   Dry-run is mandatory; production application requires Phase 2B.
-- 91 new tests covering scenarios C01–C08 and lower-level edge cases.
+- 159 new tests covering scenarios C01–C08 and Phase 2A safety edge cases:
+  staging isolation, stale plan detection, collision handling, timezone
+  ordering, locator sanitization, secret scanner failure modes, and path
+  safety.
+- Stale plan detection: SHA-256-based registry comparison prevents applying
+  plans generated against outdated registries.
+- Staging isolation hardening: 8 diagnostic codes for path escape, symlink
+  escape, target collision, and wiki-root misuse. Exclusive staging mode
+  with SHA-256 verification and automatic cleanup.
+- Bounded collision handling: Source ID and raw path collision retry with
+  configurable limits and deterministic fallback.
+- Extended locator sanitization: Structured URL parsing for all credential
+  patterns (userinfo, query params, headers, fragments), case-insensitive
+  key matching, and percent-encoded value detection.
+- Plan invariants: Rejected plans must have rejection_reason; accepted plans
+  require valid source_action, raw_file_created requires destination.
+- Secret scanning as optional dependency: ``[secret-scanning]`` extra with
+  ``detect-secrets>=1.5``; scanner failures reject plans rather than
+  silently passing.
+- Timezone-aware current-state resolution: RFC 3339 timestamp ordering
+  handles cross-timezone observations correctly.
 
 ## [0.1.0a1] — 2026-07-23
 

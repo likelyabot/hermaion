@@ -2,8 +2,8 @@
 
 > A local-first, Git-native, evidence-backed second brain for Hermes.
 
-**Status:** Public alpha (`v0.1.0-alpha`)  
-**Primary integration:** Hermes  
+**Status:** Public alpha (`v0.1.0-alpha`) — Phase 2A complete  \
+**Primary integration:** Hermes  \
 **License:** [MIT](LICENSE) — Copyright (c) 2026 Mnemosyne Project
 
 ## What is Mnemosyne?
@@ -24,7 +24,7 @@ Mnemosyne is designed, implemented, and tested primarily for **Hermes**. Its Mar
 # Install
 git clone https://github.com/mnemosyne-project/mnemosyne.git
 cd mnemosyne
-python -m pip install -e .
+python -m pip install -e .[secret-scanning]
 
 # Initialize a new instance
 mnemosyne init ./my-wiki --environment home --name "My Mnemosyne"

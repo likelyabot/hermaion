@@ -11,6 +11,10 @@ Integrations for other agents are community-supported and best-effort.
 ## Installation
 
 ```bash
+# With secret scanning (recommended)
+python -m pip install -e /path/to/mnemosyne[secret-scanning]
+
+# Without secret scanning
 python -m pip install -e /path/to/mnemosyne
 ```
 
@@ -79,6 +83,19 @@ Mnemosyne locates the wiki root through:
 - Package version: `0.1.0a1` (PEP 440)
 - Schema version: `0.1`
 - First public release: `v0.1.0-alpha`
+- Phase 2A: Source registry and immutable evidence domain layer complete
+
+## Phase 2A capabilities
+
+The Phase 2A implementation adds:
+- Stale plan detection via SHA-256 registry comparison
+- Staging isolation with 8 diagnostic codes and exclusive creation mode
+- Bounded collision handling for source IDs and raw paths
+- Extended locator sanitization with structured URL parsing
+- Plan invariants validation (rejected/accepted state consistency)
+- Secret scanning as optional `[secret-scanning]` extra
+- Timezone-aware current-state resolution
+- Source verification path-safety layer
 
 ## Non-Hermes integrations
 
