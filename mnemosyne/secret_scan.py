@@ -9,44 +9,48 @@ compatibility.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from mnemosyne.errors import ValidationError
+from mnemosyne.plans import SecretFinding, SecretScanResult
+
 if TYPE_CHECKING:
     pass
 
 
-@dataclass
-class SecretFinding:
-    """A single secret finding from the scanner."""
+def _detect_secrets_cmd() -> str:
+    """Resolve the detect-secrets CLI binary.
 
-    category: str
-    file: str
-    line: int | None = None
-    severity: str = "high"
-    # Never stores the actual secret value
+    Checks the current process's bin directory first (venv),
+    then falls back to PATH.
+    """
+    import shutil
+    import sys
 
+    # Try PATH first
+    cmd = shutil.which("detect-secrets")
+    if cmd:
+        return cmd
 
-@dataclass
-class SecretScanResult:
-    """Structured result of a secret scan."""
+    # Fallback: same directory as this Python executable (venv)
+    candidate = os.path.join(os.path.dirname(sys.executable), "detect-secrets")
+    if os.path.isfile(candidate):
+        return candidate
 
-    clean: bool
-    findings: list[SecretFinding] = field(default_factory=list)
-
-    @property
-    def has_findings(self) -> bool:
-        return len(self.findings) > 0
+    return "detect-secrets"  # Best effort
 
 
 def _detect_secrets_available() -> bool:
     """Check if detect-secrets CLI is available."""
     try:
         result = subprocess.run(
-            ["detect-secrets", "--version"],
+            [_detect_secrets_cmd(), "--version"],
             capture_output=True,
             text=True,
             timeout=10,
@@ -76,15 +80,13 @@ def scan_content(
     Returns
     -------
     SecretScanResult
-        Structured scan result.
+        Structured scan result using the shared plans model.
 
     Raises
     ------
     ValidationError
-        If the scanner fails and we are not in diagnostic mode.
+        If the scanner is unavailable, fails, or times out.
     """
-    from mnemosyne.errors import ValidationError
-
     if is_binary:
         return SecretScanResult(
             clean=True,
@@ -99,11 +101,12 @@ def scan_content(
 
     tmp_path: str | None = None
     try:
+        suffix = f".{filename.rsplit('.', 1)[-1]}" if "." in filename else ".txt"
         with tempfile.NamedTemporaryFile(
             mode="wb",
             delete=False,
             prefix="mnemosyne_scan_",
-            suffix=f".{filename.rsplit('.', 1)[-1] if '.' in filename else 'txt'}",
+            suffix=suffix,
         ) as tmp:
             # Try to decode as text for scanning
             try:
@@ -121,7 +124,7 @@ def scan_content(
         # Use detect-secrets CLI to scan the file
         try:
             result = subprocess.run(
-                ["detect-secrets", "scan", tmp_path],
+                [_detect_secrets_cmd(), "scan", tmp_path],
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -131,9 +134,9 @@ def scan_content(
                 "Secret scanner timed out",
                 code="SECRET_SCANNER_TIMEOUT",
             )
-        except OSError as e:
+        except OSError as exc:
             raise ValidationError(
-                f"Secret scanner execution failed: {e}",
+                f"Secret scanner execution failed: {exc}",
                 code="SECRET_SCANNER_ERROR",
             )
 
@@ -161,8 +164,6 @@ def scan_content(
                 line_num = None
 
             for entry in entries:
-                # entry is a dict like:
-                # {"type": "AWS Key", "hashed_secret": "...", ...}
                 category = entry.get("type", "Unknown")
                 findings.append(
                     SecretFinding(
@@ -179,19 +180,13 @@ def scan_content(
         )
     finally:
         if tmp_path and _path_exists(tmp_path):
-            try:
-                import os
-
+            with contextlib.suppress(OSError):
                 os.unlink(tmp_path)
-            except OSError:
-                pass
 
 
 def _path_exists(path: str) -> bool:
     """Check if a path exists without importing os at module level."""
     try:
-        import os
-
         return os.path.exists(path)
     except OSError:
         return False
