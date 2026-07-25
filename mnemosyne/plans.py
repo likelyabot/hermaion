@@ -19,6 +19,8 @@ IngestionAction = Literal[
     "create-source",
     "append-observation",
     "create-origin-and-source",
+    "no-op",
+    "unchanged",
     "no-op/rejected",
 ]
 
@@ -35,6 +37,7 @@ class SecretScanResult:
     clean: bool
     findings: list[SecretFinding] = field(default_factory=list)
     scanner_failed: bool = False
+    scanner_unavailable: bool = False
 
     @property
     def has_findings(self) -> bool:
@@ -73,7 +76,7 @@ class IngestionWarning:
 class SourceAction:
     """What happens to a source record during ingestion."""
 
-    action: Literal["create", "append-observation", "no-op"]
+    action: Literal["create", "append-observation", "no-op", "no-op/rejected"]
     source_id: str | None = None  # Set when creating
     observation_index: int | None = None  # New index after append
 

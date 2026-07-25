@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from urllib.parse import parse_qs, urlparse, urlunparse
 
 from mnemosyne.errors import ValidationError
 from mnemosyne.identifiers import (
@@ -25,30 +26,35 @@ from mnemosyne.models import Origin, SourceRegistry
 # Credential stripping
 # ---------------------------------------------------------------------------
 
-# Patterns that commonly contain credentials in URLs
-_CREDENTIAL_PATTERNS = [
-    # user:password@host — strip user:password before @
-    re.compile(r"^(https?://)([^:@/\s]+:[^:@/\s]+@)"),
-    # ?token=XXX or &token=XXX
-    re.compile(r"([?&])token=[^&]+", re.IGNORECASE),
-    # ?access_token=XXX or &access_token=XXX
-    re.compile(r"([?&])access_token=[^&]+", re.IGNORECASE),
-    # ?api_key=XXX or &api_key=XXX
-    re.compile(r"([?&])api_key=[^&]+", re.IGNORECASE),
-    # ?secret=XXX or &secret=XXX
-    re.compile(r"([?&])secret=[^&]+", re.IGNORECASE),
-    # ?password=XXX or &password=XXX
-    re.compile(r"([?&])password=[^&]+", re.IGNORECASE),
-    # Bearer tokens in Authorization-like strings
-    re.compile(r"(Bearer\s+)[^\s]+", re.IGNORECASE),
-    # Basic auth
-    re.compile(r"(Basic\s+)[^\s]+", re.IGNORECASE),
-]
+# Query parameter names that commonly contain credentials
+_SECRET_PARAM_NAMES = frozenset(
+    [
+        "access_token",
+        "api_key",
+        "apikey",
+        "auth",
+        "authorization",
+        "client_secret",
+        "key",
+        "password",
+        "secret",
+        "sig",
+        "signature",
+        "token",
+    ]
+)
+
+# Patterns for auth header strings
+_AUTH_HEADER_RE = re.compile(
+    r"(Bearer|Basic)\s+[^\s]+",
+    re.IGNORECASE,
+)
 
 
 def sanitize_locator(locator: str | None) -> str | None:
     """Remove credentials from a locator string.
 
+    Uses structured URL parsing for URLs and regex for non-URL strings.
     Returns a sanitised copy that never contains passwords, tokens, or
     user:password segments.  Returns ``None`` when the input is ``None``.
     """
@@ -56,13 +62,55 @@ def sanitize_locator(locator: str | None) -> str | None:
         return None
 
     result = locator
-    for pattern in _CREDENTIAL_PATTERNS:
-        result = pattern.sub(
-            lambda m: (
-                m.group(1) + "[redacted]@" if "@" in m.group(0) else m.group(1) + "[redacted]"
-            ),
+
+    # Try structured URL parsing first
+    try:
+        parsed = urlparse(result)
+        if parsed.scheme in ("http", "https", "ftp", "ftps"):
+            # Strip userinfo (user:password@)
+            if parsed.username or parsed.password:
+                parsed = parsed._replace(netloc=parsed.hostname or "")
+                if parsed.port:
+                    parsed = parsed._replace(netloc=f"{parsed.netloc}:{parsed.port}")
+
+            # Sanitize query parameters
+            if parsed.query:
+                qs = parse_qs(parsed.query, keep_blank_values=True)
+                sanitized_qs: dict[str, list[str]] = {}
+                for key, values in qs.items():
+                    if key.lower() in _SECRET_PARAM_NAMES:
+                        sanitized_qs[key] = ["[redacted]"]
+                    else:
+                        sanitized_qs[key] = values
+                if sanitized_qs:
+                    import urllib.parse as _up
+
+                    parsed = parsed._replace(query=_up.urlencode(sanitized_qs, doseq=True))
+
+            result = urlunparse(parsed)
+    except (ValueError, AttributeError):
+        # Not a parseable URL — fall through to regex
+        pass
+
+    # Regex-based cleanup for non-URL or partially parsed strings
+    # user:password@host — strip user:password before @
+    result = re.sub(
+        r"(https?://)([^:@/\s]+:[^:@/\s]+@)",
+        r"\1[redacted]@",
+        result,
+    )
+
+    # Query parameter secrets (catch anything not handled above)
+    for param in _SECRET_PARAM_NAMES:
+        result = re.sub(
+            rf"([?&]){re.escape(param)}=[^&]+",
+            rf"\1{param}=[redacted]",
             result,
+            flags=re.IGNORECASE,
         )
+
+    # Bearer/Basic auth tokens
+    result = _AUTH_HEADER_RE.sub(r"\1 [redacted]", result)
 
     return result
 
@@ -82,7 +130,7 @@ class AddOriginPlan:
 
     origin_id: str
     origin: Origin
-    action: str  # "create-origin" | "no-op/rejected"
+    action: str  # "create-origin" | "no-op"
 
 
 @dataclass(frozen=True)
@@ -166,11 +214,7 @@ class OriginService:
         locator: str | None = None,
         note: str | None = None,
     ) -> AddOriginPlan:
-        """Build a plan to add a provisional origin requiring review.
-
-        Identical to :meth:`plan_add_origin` but sets
-        ``review_required: true``.
-        """
+        """Build a plan to add a provisional origin requiring review."""
         return self.plan_add_origin(
             source_type=source_type,
             system=system,
@@ -183,10 +227,7 @@ class OriginService:
     # -- Lookup --
 
     def resolve_origin(self, origin_id: str) -> ResolveOriginResult:
-        """Look up an origin by exact ID.
-
-        No fuzzy matching.  The ID must match exactly.
-        """
+        """Look up an origin by exact ID."""
         validate_origin_id(origin_id)
         origin = self._registry.origins.get(origin_id)
         return ResolveOriginResult(
@@ -214,11 +255,7 @@ class OriginService:
         note: str | None = None,
         review_required: bool = False,
     ) -> Origin:
-        """Validate origin metadata by constructing the Pydantic model.
-
-        Raises ``ValidationError`` if the metadata is invalid.
-        Returns a sanitised Origin instance.
-        """
+        """Validate origin metadata by constructing the Pydantic model."""
         try:
             return Origin(
                 source_type=source_type,

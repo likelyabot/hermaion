@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Protocol
 
 from mnemosyne.errors import ValidationError
+from mnemosyne.identifiers import RandomProvider, SystemClock, SystemRandom
 from mnemosyne.path_safety import _validate_static
 
 # ---------------------------------------------------------------------------
@@ -160,7 +161,10 @@ def plan_raw_destination(
     original_filename: str | None = None,
     extension: str | None = None,
     _clock: PathClockProvider | None = None,
+    _random: RandomProvider | None = None,
     existing_raw_files: set[str] | None = None,
+    existing_registry_paths: set[str] | None = None,
+    max_attempts: int = 100,
 ) -> RawPathPlan:
     """Plan a safe, deterministic raw destination path.
 
@@ -178,8 +182,15 @@ def plan_raw_destination(
         *original_filename*.
     _clock:
         Injected clock for deterministic testing.
+    _random:
+        Injected random provider for deterministic testing.
+        Defaults to :class:`SystemRandom` (CSPRNG) for production.
     existing_raw_files:
         Set of existing repo-relative paths to avoid collisions.
+    existing_registry_paths:
+        Set of existing registry source paths to check for collisions.
+    max_attempts:
+        Maximum collision retry attempts.
 
     Returns
     -------
@@ -190,7 +201,8 @@ def plan_raw_destination(
     Raises
     ------
     ValidationError
-        If the source type is unknown or the path would be invalid.
+        If the source type is unknown, the path would be invalid,
+        or a unique path cannot be generated within *max_attempts*.
     """
     category = resolve_category(source_type)
 
@@ -205,32 +217,40 @@ def plan_raw_destination(
             safe_ext = _safe_extension(original_filename[dot_pos:])
 
     # Build timestamp component
-    from mnemosyne.identifiers import SystemClock, SystemRandom
-
     clock = _clock or SystemClock()
     now = clock.now_utc()
     timestamp = now.strftime("%Y-%m-%dT%H%M%S")
 
-    # Build base path
-    random = SystemRandom()
-    suffix = random.token_hex(4)  # 8 hex chars
+    # Inject random provider
+    random = _random or SystemRandom()
 
-    proposed = f"raw/{category}/{timestamp}-{suffix}{safe_ext}"
+    # Combine existing paths for collision detection
+    all_existing = set(existing_raw_files or set())
+    all_existing.update(existing_registry_paths or set())
 
-    # Validate the proposed path
-    _validate_raw_path(proposed)
+    for attempt in range(max_attempts):
+        suffix = random.token_hex(4)  # 8 hex chars
 
-    # Collision check
-    if existing_raw_files and proposed in existing_raw_files:
-        # Generate alternative with additional suffix
-        alt_suffix = random.token_hex(4)
-        proposed = f"raw/{category}/{timestamp}-{suffix}-{alt_suffix}{safe_ext}"
+        if attempt == 0:
+            proposed = f"raw/{category}/{timestamp}-{suffix}{safe_ext}"
+        else:
+            alt_suffix = random.token_hex(4)
+            proposed = f"raw/{category}/{timestamp}-{suffix}-{alt_suffix}{safe_ext}"
+
+        # Validate the proposed path
         _validate_raw_path(proposed)
 
-    return RawPathPlan(
-        repo_relative_path=proposed,
-        category=category,
-        safe=True,
+        # Collision check
+        if proposed not in all_existing:
+            return RawPathPlan(
+                repo_relative_path=proposed,
+                category=category,
+                safe=True,
+            )
+
+    raise ValidationError(
+        f"Cannot generate unique raw path after {max_attempts} attempts for category '{category}'",
+        code="RAW_PATH_COLLISION_EXHAUSTED",
     )
 
 

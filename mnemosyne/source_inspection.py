@@ -80,7 +80,8 @@ def inspect_source(
         Path to the file to inspect (absolute or relative).
     wiki_root:
         If provided, the path is validated as repository-relative and
-        symlink-safe.
+        symlink-safe.  Final symlinks and intermediate symlink escapes
+        are rejected.
 
     Raises
     ------
@@ -91,13 +92,16 @@ def inspect_source(
     ValidationError
         If the file is not readable or path validation fails.
     PathSafetyError
-        If *wiki_root* is provided and the path escapes the repository.
+        If *wiki_root* is provided and the path escapes the repository,
+        contains symlinks, or is outside the repository.
     """
     # Resolve the path
     resolved = file_path.resolve()
 
     # Validate against wiki_root if provided
     if wiki_root is not None:
+        wiki_resolved = wiki_root.resolve()
+
         if not file_path.is_absolute():
             # Validate as repo-relative path
             validate_repo_relative_path(
@@ -107,13 +111,18 @@ def inspect_source(
                 label="source file",
             )
         else:
-            # For absolute paths, check containment
-            wiki_resolved = wiki_root.resolve()
+            # For absolute paths, check containment and symlinks
             if not resolved.is_relative_to(wiki_resolved):
                 raise PathSafetyError(
                     f"Source file resolves outside repository root: "
                     f"'{resolved}' is not under '{wiki_resolved}'"
                 )
+
+        # Reject final symlink
+        if resolved.is_symlink():
+            raise PathSafetyError(
+                f"Source file is a symlink: '{resolved}' -> '{resolved.resolve()}'"
+            )
 
     # Existence checks
     if not resolved.exists():
