@@ -16,6 +16,7 @@ from mnemosyne.errors import (
     ConfigError,
     LintError,
     RootDiscoveryError,
+    ValidationError,
 )
 from mnemosyne.lint import Severity, format_diagnostics, lint_root
 from mnemosyne.root import discover_root, validate_root
@@ -369,10 +370,112 @@ def lint(
 # Phase 2A — Source inspection (read-only)
 # ---------------------------------------------------------------------------
 
+
+@app.command("source")
+def source_main() -> None:
+    """Source inspection and verification (read-only)."""
+    pass
+
+
+# Source subcommand group
 source_app = typer.Typer(
     help="Source inspection and verification (read-only).",
+    add_completion=False,
 )
 app.add_typer(source_app, name="source")
+
+
+# Origin management (dry-run only during Phase 2A)
+origin_app = typer.Typer(
+    help="Manage source origins (--dry-run only).",
+    add_completion=False,
+)
+app.add_typer(origin_app, name="origin")
+
+
+@origin_app.command("add")
+def origin_add(
+    source_type: str = typer.Option(
+        ...,
+        "--source-type",
+        help="Source type (e.g. live-api, web-capture).",
+    ),
+    system: str | None = typer.Option(
+        None,
+        "--system",
+        help="System name (optional).",
+    ),
+    locator: str | None = typer.Option(
+        None,
+        "--locator",
+        help="Source locator URL.",
+    ),
+    note: str | None = typer.Option(
+        None,
+        "--note",
+        help="Human-readable note.",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Required. Preview the plan without applying it.",
+    ),
+    provisional: bool = typer.Option(
+        False,
+        "--provisional",
+        help="Mark as provisional origin (review_required: true).",
+    ),
+) -> None:
+    """Plan to add a new origin.
+
+    Production origin management requires the Phase 2B transaction engine.
+    """
+    if not dry_run:
+        typer.echo(
+            "Error: --dry-run is required. Production origin management is not "
+            "available until the Phase 2B transaction engine is implemented.",
+            err=True,
+        )
+        raise typer.Exit(1)
+
+    from mnemosyne.models import SourceRegistry
+    from mnemosyne.origins import OriginService
+    from mnemosyne.registry import compute_registry_sha256
+
+    registry = SourceRegistry(schema_version="0.1")
+    service = OriginService(registry)
+    starting_hash = compute_registry_sha256(registry)
+
+    if provisional:
+        plan = service.plan_add_provisional_origin(
+            source_type=source_type,
+            locator=locator,
+            system=system,
+            note=note,
+        )
+    else:
+        plan = service.plan_add_origin(
+            source_type=source_type,
+            locator=locator,
+            system=system,
+            note=note,
+        )
+
+    # Build proposed registry for hash computation
+    proposed_registry = registry.model_copy(deep=True)
+    proposed_registry.origins[plan.origin_id] = plan.origin
+    resulting_hash = compute_registry_sha256(proposed_registry)
+
+    typer.echo("=== Origin Plan (dry-run) ===")
+    typer.echo(f"Origin ID:         {plan.origin_id}")
+    typer.echo(f"Action:            {plan.action}")
+    typer.echo(f"Source type:       {plan.origin.source_type}")
+    typer.echo(f"System:            {plan.origin.system or '(not set)'}")
+    typer.echo(f"Locator:           {plan.origin.locator or '(not set)'}")
+    typer.echo(f"Note:              {plan.origin.note or '(not set)'}")
+    typer.echo(f"Review required:   {plan.origin.review_required}")
+    typer.echo(f"Starting hash:     {starting_hash}")
+    typer.echo(f"Resulting hash:    {resulting_hash}")
 
 
 @source_app.command()
@@ -475,8 +578,29 @@ def verify(
 
     results: list[dict] = []
     for src in registry.sources:
-        source_file = wiki_root / src.path
-        if not source_file.exists():
+        # Validate path safety before joining
+        from mnemosyne.path_safety import PathSafetyError, validate_repo_relative_path
+
+        try:
+            resolved_path = validate_repo_relative_path(
+                src.path,
+                root=wiki_root,
+                required_prefix="raw",
+                allow_symlinks=False,
+                label="source registry path",
+            )
+        except PathSafetyError as exc:
+            results.append(
+                {
+                    "source_id": src.source_id,
+                    "path": src.path,
+                    "status": "error",
+                    "error": f"Path safety: {exc}",
+                }
+            )
+            continue
+
+        if not resolved_path.exists():
             results.append(
                 {
                     "source_id": src.source_id,
@@ -490,7 +614,7 @@ def verify(
         try:
             from mnemosyne.registry import verify_source_hash
 
-            actual_hash = verify_source_hash(source_file)
+            actual_hash = verify_source_hash(resolved_path)
             match = actual_hash == src.sha256
             results.append(
                 {
@@ -606,6 +730,17 @@ def ingest(
         typer.echo(f"Error: Invalid origin ID: {exc}", err=True)
         raise typer.Exit(1)
 
+    # Mandatory secret scan
+    from mnemosyne.secret_scan import scan_content
+
+    try:
+        raw_content = file_path.read_bytes()
+        is_binary = b"\x00" in raw_content[:8192]
+        scan_result = scan_content(raw_content, is_binary=is_binary, filename=file_path.name)
+    except ValidationError as scan_err:
+        typer.echo(f"Error: Secret scan failed: {scan_err}", err=True)
+        raise typer.Exit(1)
+
     # Build planner
     from mnemosyne.identifiers import SystemClock, SystemRandom
     from mnemosyne.ingestion import IngestionPlanner
@@ -620,6 +755,7 @@ def ingest(
             source_path=file_path,
             origin_id=origin_id,
             source_type=source_type,
+            secret_scan_result=scan_result,
         )
     except Exception as exc:
         typer.echo(f"Error planning ingestion: {exc}", err=True)
