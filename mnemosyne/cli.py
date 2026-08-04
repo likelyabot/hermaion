@@ -418,43 +418,55 @@ def origin_add(
     dry_run: bool = typer.Option(
         False,
         "--dry-run",
-        help="Required. Preview the plan without applying it.",
+        help="Preview the plan without applying it.",
     ),
     provisional: bool = typer.Option(
         False,
         "--provisional",
         help="Mark as provisional origin (review_required: true).",
     ),
+    root: str | None = typer.Option(
+        None,
+        "--root",
+        help="Path to the Mnemosyne wiki root.",
+    ),
 ) -> None:
-    """Plan to add a new origin.
+    """Plan or apply adding a new origin.
 
-    Production origin management requires the Phase 2B transaction engine.
+    Without --dry-run, applies the origin creation to the live wiki
+    using the transaction engine (lock, backup, commit, rollback).
     """
-    if not dry_run:
-        typer.echo(
-            "Error: --dry-run is required. Production origin management is not "
-            "available until the Phase 2B transaction engine is implemented.",
-            err=True,
-        )
+    from mnemosyne.origins import OriginService
+    from mnemosyne.plans import IngestionPlan, SourceAction
+    from mnemosyne.registry import compute_registry_sha256, load_registry, serialize_registry
+    from mnemosyne.transaction import apply_plan
+
+    try:
+        wiki_root = _resolve_root(root)
+    except RootDiscoveryError as exc:
+        typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1)
 
-    from mnemosyne.models import SourceRegistry
-    from mnemosyne.origins import OriginService
-    from mnemosyne.registry import compute_registry_sha256
+    # Load current registry
+    registry_path = wiki_root / "raw" / "_sources.yaml"
+    try:
+        registry = load_registry(registry_path)
+    except Exception as exc:
+        typer.echo(f"Error loading registry: {exc}", err=True)
+        raise typer.Exit(2)
 
-    registry = SourceRegistry(schema_version="0.1")
     service = OriginService(registry)
     starting_hash = compute_registry_sha256(registry)
 
     if provisional:
-        plan = service.plan_add_provisional_origin(
+        plan_obj = service.plan_add_provisional_origin(
             source_type=source_type,
             locator=locator,
             system=system,
             note=note,
         )
     else:
-        plan = service.plan_add_origin(
+        plan_obj = service.plan_add_origin(
             source_type=source_type,
             locator=locator,
             system=system,
@@ -463,19 +475,47 @@ def origin_add(
 
     # Build proposed registry for hash computation
     proposed_registry = registry.model_copy(deep=True)
-    proposed_registry.origins[plan.origin_id] = plan.origin
+    proposed_registry.origins[plan_obj.origin_id] = plan_obj.origin
     resulting_hash = compute_registry_sha256(proposed_registry)
 
-    typer.echo("=== Origin Plan (dry-run) ===")
-    typer.echo(f"Origin ID:         {plan.origin_id}")
-    typer.echo(f"Action:            {plan.action}")
-    typer.echo(f"Source type:       {plan.origin.source_type}")
-    typer.echo(f"System:            {plan.origin.system or '(not set)'}")
-    typer.echo(f"Locator:           {plan.origin.locator or '(not set)'}")
-    typer.echo(f"Note:              {plan.origin.note or '(not set)'}")
-    typer.echo(f"Review required:   {plan.origin.review_required}")
-    typer.echo(f"Starting hash:     {starting_hash}")
-    typer.echo(f"Resulting hash:    {resulting_hash}")
+    ingestion_plan = IngestionPlan(
+        transaction_id=f"txn-origin-{plan_obj.origin_id}",
+        starting_registry_hash=starting_hash,
+        origin_id=plan_obj.origin_id,
+        origin_action="create-origin",
+        source_action=SourceAction(action="no-op"),
+        proposed_registry_yaml=serialize_registry(proposed_registry),
+        resulting_registry_sha256=resulting_hash,
+    )
+
+    if dry_run:
+        typer.echo("=== Origin Plan (dry-run) ===")
+        typer.echo(f"Origin ID:         {plan_obj.origin_id}")
+        typer.echo(f"Action:            {plan_obj.action}")
+        typer.echo(f"Source type:       {plan_obj.origin.source_type}")
+        typer.echo(f"System:            {plan_obj.origin.system or '(not set)'}")
+        typer.echo(f"Locator:           {plan_obj.origin.locator or '(not set)'}")
+        typer.echo(f"Note:              {plan_obj.origin.note or '(not set)'}")
+        typer.echo(f"Review required:   {plan_obj.origin.review_required}")
+        typer.echo(f"Starting hash:     {starting_hash}")
+        typer.echo(f"Resulting hash:    {resulting_hash}")
+        return
+
+    # Apply with transaction safety
+    try:
+        result = apply_plan(ingestion_plan, wiki_root)
+        if result.success:
+            typer.echo(f"Origin added: {plan_obj.origin_id}")
+            typer.echo(f"  Source type: {plan_obj.origin.source_type}")
+            typer.echo(f"  Transaction: {result.transaction_id}")
+            for action in result.actions_applied:
+                typer.echo(f"  Action: {action}")
+        else:
+            typer.echo(f"Error: Transaction failed: {result.error}", err=True)
+            raise typer.Exit(1)
+    except Exception as exc:
+        typer.echo(f"Error applying origin: {exc}", err=True)
+        raise typer.Exit(1)
 
 
 @source_app.command()
@@ -677,7 +717,7 @@ def ingest(
     dry_run: bool = typer.Option(
         False,
         "--dry-run",
-        help="[REQUIRED] Dry-run mode. Production ingestion requires the Phase 2B transaction engine.",
+        help="Preview the plan without applying it.",
     ),
     root: str | None = typer.Option(
         None,
@@ -690,21 +730,12 @@ def ingest(
         help="Output format.",
     ),
 ) -> None:
-    """Plan source ingestion (--dry-run only).
+    """Plan or apply source ingestion.
 
     Inspects the source file, builds a validated ingestion plan, and
-    reports what would happen.  Does not modify the live repository.
-
-    Production ingestion requires the Phase 2B transaction engine.
+    reports what would happen.  Without --dry-run, applies the plan
+    to the live repository using the transaction engine.
     """
-    if not dry_run:
-        typer.echo(
-            "Error: --dry-run is required. Production ingestion is not available "
-            "until the Phase 2B transaction engine is implemented.",
-            err=True,
-        )
-        raise typer.Exit(1)
-
     try:
         wiki_root = _resolve_root(root)
     except RootDiscoveryError as exc:
@@ -744,6 +775,7 @@ def ingest(
     # Build planner
     from mnemosyne.identifiers import SystemClock, SystemRandom
     from mnemosyne.ingestion import IngestionPlanner
+    from mnemosyne.transaction import plan_and_apply
 
     clock = SystemClock()
     random = SystemRandom()
@@ -761,32 +793,126 @@ def ingest(
         typer.echo(f"Error planning ingestion: {exc}", err=True)
         raise typer.Exit(1)
 
-    if fmt == "json":
+    if plan.rejected:
+        typer.echo(f"Error: Plan rejected: {plan.rejection_reason}", err=True)
+        raise typer.Exit(1)
+
+    if dry_run:
+        if fmt == "json":
+            import json as _json
+
+            typer.echo(_json.dumps(plan.to_dict(), indent=2))
+        else:
+            typer.echo("=== Ingestion Plan (dry-run) ===")
+            typer.echo(f"Transaction ID:     {plan.transaction_id}")
+            typer.echo(f"Origin:            {plan.origin_id}")
+            typer.echo(f"Origin action:     {plan.origin_action}")
+            typer.echo(f"Source action:     {plan.source_action.action}")
+            if plan.source_id:
+                typer.echo(f"Source ID:         {plan.source_id}")
+            typer.echo(f"SHA-256:           {plan.input_sha256}")
+            typer.echo(f"Size:              {plan.input_size} bytes")
+            typer.echo(f"Raw file created:  {plan.raw_file_created}")
+            if plan.planned_raw_destination:
+                typer.echo(f"Raw destination:   {plan.planned_raw_destination}")
+            typer.echo(f"Observation:       {plan.observation_appended}")
+            typer.echo(f"Rejected:          {plan.rejected}")
+            if plan.rejection_reason:
+                typer.echo(f"Reason:            {plan.rejection_reason}")
+            if plan.warnings:
+                for w in plan.warnings:
+                    typer.echo(f"Warning:           [{w.code}] {w.message}")
+        return
+
+    # Apply with transaction safety
+    try:
+        result = plan_and_apply(
+            source_path=file_path,
+            wiki_root=wiki_root,
+            origin_id=origin_id,
+            source_type=source_type,
+            secret_scan_result=scan_result,
+        )
+        if result.success:
+            typer.echo("=== Ingestion Applied ===")
+            typer.echo(f"Transaction ID:     {result.transaction_id}")
+            typer.echo(f"Source action:      {plan.source_action.action}")
+            if plan.source_id:
+                typer.echo(f"Source ID:          {plan.source_id}")
+            for action in result.actions_applied:
+                typer.echo(f"Action:             {action}")
+            for raw in result.raw_files_created:
+                typer.echo(f"Raw file created:   {raw}")
+        else:
+            typer.echo(f"Error: Transaction failed: {result.error}", err=True)
+            raise typer.Exit(1)
+    except Exception as exc:
+        typer.echo(f"Error applying ingestion: {exc}", err=True)
+        raise typer.Exit(1)
+
+
+# ---------------------------------------------------------------------------
+# Phase 2B — Transaction apply
+# ---------------------------------------------------------------------------
+
+
+@app.command("apply")
+def apply_plan_cmd(
+    plan_file: Path = typer.Argument(..., help="Path to the plan JSON file to apply."),
+    root: str | None = typer.Option(
+        None,
+        "--root",
+        help="Path to the Mnemosyne wiki root.",
+    ),
+) -> None:
+    """Apply a saved ingestion plan to the live wiki.
+
+    Loads a plan file (from --dry-run --format json), verifies it against
+    the current state, and applies it with transaction safety.
+
+    The plan file is created by running:
+        mnemosyne source ingest <file> --origin <id> --dry-run --format json > plan.json
+
+    Or by the planner API directly.
+    """
+    from mnemosyne.plans import IngestionPlan
+    from mnemosyne.transaction import apply_plan
+
+    try:
+        wiki_root = _resolve_root(root)
+    except RootDiscoveryError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
+
+    # Load the plan
+    try:
+        plan_data = plan_file.read_text(encoding="utf-8")
         import json as _json
 
-        typer.echo(_json.dumps(plan.to_dict(), indent=2))
-    else:
-        typer.echo("=== Ingestion Plan (dry-run) ===")
-        typer.echo(f"Transaction ID:     {plan.transaction_id}")
-        typer.echo(f"Origin:            {plan.origin_id}")
-        typer.echo(f"Origin action:     {plan.origin_action}")
-        typer.echo(f"Source action:     {plan.source_action.action}")
-        if plan.source_id:
-            typer.echo(f"Source ID:         {plan.source_id}")
-        typer.echo(f"SHA-256:           {plan.input_sha256}")
-        typer.echo(f"Size:              {plan.input_size} bytes")
-        typer.echo(f"Raw file created:  {plan.raw_file_created}")
-        if plan.planned_raw_destination:
-            typer.echo(f"Raw destination:   {plan.planned_raw_destination}")
-        typer.echo(f"Observation:       {plan.observation_appended}")
-        typer.echo(f"Rejected:          {plan.rejected}")
-        if plan.rejection_reason:
-            typer.echo(f"Reason:            {plan.rejection_reason}")
-        if plan.warnings:
-            for w in plan.warnings:
-                typer.echo(f"Warning:           [{w.code}] {w.message}")
+        plan_dict = _json.loads(plan_data)
+        plan = IngestionPlan(**plan_dict)
+    except Exception as exc:
+        typer.echo(f"Error loading plan file: {exc}", err=True)
+        raise typer.Exit(1)
 
     if plan.rejected:
+        typer.echo(f"Error: Plan is rejected: {plan.rejection_reason}", err=True)
+        raise typer.Exit(1)
+
+    # Apply with transaction safety
+    try:
+        result = apply_plan(plan, wiki_root)
+        if result.success:
+            typer.echo("=== Plan Applied Successfully ===")
+            typer.echo(f"Transaction ID:     {result.transaction_id}")
+            for action in result.actions_applied:
+                typer.echo(f"Action:             {action}")
+            typer.echo(f"Registry hash:      {result.registry_hash_after}")
+        else:
+            typer.echo(f"Error: Transaction failed: {result.error}", err=True)
+            raise typer.Exit(1)
+    except Exception as exc:
+        typer.echo(f"Error applying plan: {exc}", err=True)
         raise typer.Exit(1)
 
 
