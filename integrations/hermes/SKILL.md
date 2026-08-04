@@ -84,6 +84,7 @@ Mnemosyne locates the wiki root through:
 - Schema version: `0.1`
 - First public release: `v0.1.0-alpha`
 - Phase 2A: Source registry and immutable evidence domain layer complete
+- Phase 2B: Transaction engine with locking, audit log, and rollback complete
 
 ## Phase 2A capabilities
 
@@ -96,6 +97,41 @@ The Phase 2A implementation adds:
 - Secret scanning as optional `[secret-scanning]` extra
 - Timezone-aware current-state resolution
 - Source verification path-safety layer
+
+## Phase 2B capabilities
+
+The Phase 2B implementation adds transaction safety for live mutation:
+
+### Repository Locking
+- File-based lock at `.mnemosyne/transaction.lock` with PID + timestamp
+- Configurable timeout and stale-lock detection (default 1-hour threshold)
+- Context manager for clean acquire/release
+
+### Transaction Log
+- Append-only `raw/.transactions.yaml` audit trail
+- Records transaction ID, timestamps, actions, registry hashes before/after
+- Idempotency — re-applying a committed transaction is a no-op
+
+### Transaction Engine
+- **BEGIN**: Acquire lock, verify clean Git index, validate plan freshness, check idempotency, create backups
+- **COMMIT**: Move staged content to live tree, verify hashes, record transaction, Git commit
+- **ROLLBACK**: On failure, restore backups, clean staging, release lock
+- `plan_and_apply()` for single-command mode
+- `apply_plan()` for explicit two-phase mode
+
+### CLI Commands
+- `mnemosyne origin add` — Applies directly (no `--dry-run` required)
+- `mnemosyne source ingest` — Applies with transaction safety
+- `mnemosyne apply <plan.json>` — Two-phase workflow (plan → review → apply)
+- `--dry-run` still available on `origin add` and `source ingest` for preview
+
+## Safety rules (Phase 2B)
+
+- Transactions require a clean Git index (no staged changes)
+- Plans must be fresh — registry hash must match current state
+- File-based locking prevents concurrent mutations
+- All mutations are atomic with full rollback on failure
+- Every transaction is recorded in the audit log and committed to Git
 
 ## Non-Hermes integrations
 

@@ -2,7 +2,7 @@
 
 > A local-first, Git-native, evidence-backed second brain for Hermes.
 
-**Status:** Public alpha (`v0.1.0-alpha`) — Phase 2A complete  \
+**Status:** Public alpha (`v0.1.0-alpha`) — Phase 2B complete  \
 **Primary integration:** Hermes  \
 **License:** [MIT](LICENSE) — Copyright (c) 2026 Mnemosyne Project
 
@@ -34,6 +34,18 @@ mnemosyne doctor --root ./my-wiki
 
 # Validate knowledge and structure
 mnemosyne lint --root ./my-wiki
+
+# Register an origin
+mnemosyne origin add --source-type live-api --system my-api --url https://api.example.com
+
+# Ingest a source (applies with transaction safety)
+mnemosyne source ingest ./data/api_response.json --origin <origin-id>
+
+# Plan only (dry-run preview)
+mnemosyne source ingest ./data/api_response.json --origin <origin-id> --dry-run
+
+# Apply a saved plan (two-phase workflow)
+mnemosyne apply ./plan.json
 ```
 
 ## Trust model
