@@ -295,7 +295,6 @@ def apply_plan(
         If the transaction fails and is rolled back.
     """
     clock = _clock or SystemClock()
-    _random or SystemRandom()
     lock_path: Path | None = None
 
     # --- REJECTED plans cannot be applied ---

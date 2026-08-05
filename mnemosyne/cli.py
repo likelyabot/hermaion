@@ -884,13 +884,13 @@ def apply_plan_cmd(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1)
 
-    # Load the plan
+    # Load and reconstruct the plan
     try:
         plan_data = plan_file.read_text(encoding="utf-8")
         import json as _json
 
         plan_dict = _json.loads(plan_data)
-        plan = IngestionPlan(**plan_dict)
+        plan = IngestionPlan.from_dict(plan_dict)
     except Exception as exc:
         typer.echo(f"Error loading plan file: {exc}", err=True)
         raise typer.Exit(1)

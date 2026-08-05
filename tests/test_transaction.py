@@ -414,3 +414,211 @@ class TestPlanAndApply:
         registry = load_registry(wiki_root_with_origin / "raw" / "_sources.yaml")
         assert len(registry.sources) == 1
         assert len(registry.sources[0].observations) == 2
+
+
+# ---------------------------------------------------------------------------
+# Serialization round-trip tests (regression for Phase 2B apply bug)
+# ---------------------------------------------------------------------------
+
+
+class TestPlanSerializationRoundTrip:
+    """Verify that IngestionPlan.to_dict()/from_dict() produces a
+    lossless JSON round-trip, including nested SourceAction and
+    proposed_registry_yaml."""
+
+    def _make_plan(self) -> IngestionPlan:
+        from mnemosyne.plans import (
+            IngestionPlan,
+            IngestionWarning,
+            SecretScanResult,
+            SourceAction,
+        )
+
+        return IngestionPlan(
+            transaction_id="txn-20260701-120000-aabbccdd",
+            starting_registry_hash="abc123def456",
+            origin_id="origin-a1b2c3d4-e5f6-4789-a012-3456789abcde",
+            origin_action="unchanged",
+            source_action=SourceAction(
+                action="create",
+                source_id="src-20260701-aaaa0001",
+            ),
+            source_id="src-20260701-aaaa0001",
+            observed_at="2026-07-01T12:00:00+00:00",
+            recorded_at="2026-07-01T12:00:01+00:00",
+            input_sha256="da39a3ee5e6b4b0d3255bfef95601890afd80709",
+            input_size=42,
+            source_type="live-api",
+            planned_raw_destination="raw/api/test.yaml",
+            raw_file_created=True,
+            observation_appended=False,
+            proposed_registry_yaml='schema_version: "0.1"\n\norigins:\n  origin-a1b2c3d4-e5f6-4789-a012-3456789abcde:\n    source_type: live-api\n    system: test\n\nsources:\n  - source_id: src-20260701-aaaa0001\n    origin_id: origin-a1b2c3d4-e5f6-4789-a012-3456789abcde\n    path: raw/api/test.yaml\n    sha256: da39a3ee5e6b4b0d3255bfef95601890afd80709\n    observations:\n      - observed_at: "2026-07-01T12:00:00+00:00"\n',
+            resulting_registry_sha256="result_hash_123",
+            secret_scan=SecretScanResult(clean=True, findings=[]),
+            warnings=[
+                IngestionWarning(code="W001", message="Example warning"),
+            ],
+            rejected=False,
+            rejection_reason="",
+            uri="https://example.com/api",
+        )
+
+    def test_to_dict_contains_source_action_as_dict(self) -> None:
+        """to_dict() serializes source_action as a dict, not a string."""
+        plan = self._make_plan()
+        d = plan.to_dict()
+        assert isinstance(d["source_action"], dict)
+        assert d["source_action"]["action"] == "create"
+        assert d["source_action"]["source_id"] == "src-20260701-aaaa0001"
+
+    def test_to_dict_contains_proposed_registry_yaml(self) -> None:
+        """to_dict() includes proposed_registry_yaml for staging."""
+        plan = self._make_plan()
+        d = plan.to_dict()
+        assert "proposed_registry_yaml" in d
+        assert "schema_version" in d["proposed_registry_yaml"]
+
+    def test_to_dict_no_constructor_incompatible_keys(self) -> None:
+        """to_dict() contains no keys that would break IngestionPlan(**d).
+
+        Read-only metadata keys use _meta_ prefix so they can be filtered.
+        """
+        from mnemosyne.plans import IngestionPlan
+
+        plan = self._make_plan()
+        d = plan.to_dict()
+        # All top-level keys must either be valid IngestionPlan fields or
+        # start with _meta_
+        import inspect
+
+        sig = inspect.signature(IngestionPlan.__init__)
+        valid_params = set(sig.parameters.keys()) - {"self", "kwargs"}
+        for key in d:
+            assert key in valid_params or key.startswith("_meta_"), (
+                f"Key '{key}' is not a valid IngestionPlan field and not a _meta_ prefix key"
+            )
+
+    def test_from_dict_reconstructs_source_action(self) -> None:
+        """from_dict() reconstructs source_action as SourceAction dataclass."""
+        from mnemosyne.plans import SourceAction
+
+        plan = self._make_plan()
+        d = plan.to_dict()
+        plan2 = IngestionPlan.from_dict(d)
+        assert isinstance(plan2.source_action, SourceAction)
+        assert plan2.source_action.action == "create"
+        assert plan2.source_action.source_id == "src-20260701-aaaa0001"
+
+    def test_from_dict_preserves_proposed_registry_yaml(self) -> None:
+        """from_dict() preserves proposed_registry_yaml content."""
+        plan = self._make_plan()
+        d = plan.to_dict()
+        plan2 = IngestionPlan.from_dict(d)
+        assert plan2.proposed_registry_yaml == plan.proposed_registry_yaml
+        assert "schema_version" in plan2.proposed_registry_yaml
+
+    def test_from_dict_reconstructs_warnings(self) -> None:
+        """from_dict() reconstructs IngestionWarning objects from dicts."""
+        from mnemosyne.plans import IngestionWarning
+
+        plan = self._make_plan()
+        d = plan.to_dict()
+        plan2 = IngestionPlan.from_dict(d)
+        assert len(plan2.warnings) == 1
+        assert isinstance(plan2.warnings[0], IngestionWarning)
+        assert plan2.warnings[0].code == "W001"
+        assert plan2.warnings[0].message == "Example warning"
+
+    def test_json_round_trip(self) -> None:
+        """Full JSON serialization and deserialization round-trip."""
+        import json
+
+        plan = self._make_plan()
+        d = plan.to_dict()
+        json_str = json.dumps(d)
+        d2 = json.loads(json_str)
+        plan2 = IngestionPlan.from_dict(d2)
+
+        # All constructor-compatible fields should match
+        assert plan2.transaction_id == plan.transaction_id
+        assert plan2.starting_registry_hash == plan.starting_registry_hash
+        assert plan2.origin_id == plan.origin_id
+        assert plan2.origin_action == plan.origin_action
+        assert plan2.source_action.action == plan.source_action.action
+        assert plan2.source_action.source_id == plan.source_action.source_id
+        assert plan2.source_id == plan.source_id
+        assert plan2.observed_at == plan.observed_at
+        assert plan2.recorded_at == plan.recorded_at
+        assert plan2.input_sha256 == plan.input_sha256
+        assert plan2.input_size == plan.input_size
+        assert plan2.source_type == plan.source_type
+        assert plan2.planned_raw_destination == plan.planned_raw_destination
+        assert plan2.raw_file_created == plan.raw_file_created
+        assert plan2.observation_appended == plan.observation_appended
+        assert plan2.proposed_registry_yaml == plan.proposed_registry_yaml
+        assert plan2.resulting_registry_sha256 == plan.resulting_registry_sha256
+        assert plan2.rejected == plan.rejected
+        assert plan2.rejection_reason == plan.rejection_reason
+        assert plan2.uri == plan.uri
+
+    def test_reconstructed_plan_accessible_by_transaction_engine(self) -> None:
+        """A reconstructed plan's source_action.action is accessible —
+        the exact attribute that apply_plan() accesses and previously
+        crashed on."""
+        import json
+
+        plan = self._make_plan()
+        d = plan.to_dict()
+        json_str = json.dumps(d)
+        d2 = json.loads(json_str)
+        plan2 = IngestionPlan.from_dict(d2)
+
+        # This is the line that previously raised AttributeError
+        action = plan2.source_action.action
+        assert action == "create"
+
+    def test_from_dict_strips_meta_keys(self) -> None:
+        """from_dict() removes _meta_ prefix keys before construction."""
+        from mnemosyne.plans import IngestionPlan
+
+        plan = self._make_plan()
+        d = plan.to_dict()
+        assert "_meta_secret_scan_clean" in d
+
+        plan2 = IngestionPlan.from_dict(d)
+        # Plan should reconstruct successfully without meta keys
+        assert plan2.transaction_id == plan.transaction_id
+
+    def test_from_dict_with_no_meta_keys(self) -> None:
+        """from_dict() works when no _meta_ keys are present (e.g. plan
+        created without secret_scan)."""
+        from mnemosyne.plans import IngestionPlan
+
+        d = {
+            "transaction_id": "txn-test",
+            "starting_registry_hash": "hash1",
+            "origin_id": "origin-test",
+            "origin_action": "unchanged",
+            "source_action": {"action": "no-op"},
+            "resulting_registry_sha256": "hash2",
+        }
+        plan = IngestionPlan.from_dict(d)
+        assert plan.transaction_id == "txn-test"
+        assert plan.source_action.action == "no-op"
+
+    def test_from_dict_isolation_does_not_mutate_input(self) -> None:
+        """from_dict() uses deepcopy so the input dict is not mutated."""
+        from mnemosyne.plans import IngestionPlan
+
+        d = {
+            "transaction_id": "txn-test",
+            "starting_registry_hash": "h1",
+            "origin_id": "origin-test",
+            "origin_action": "unchanged",
+            "source_action": {"action": "create", "source_id": "src-001"},
+            "warnings": [{"code": "W001", "message": "test"}],
+            "_meta_secret_scan_clean": True,
+        }
+        d_copy = dict(d)
+        IngestionPlan.from_dict(d)
+        assert d == d_copy, "Input dict was mutated by from_dict()"

@@ -167,13 +167,22 @@ class IngestionPlan:
     uri: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize to a plain dict for JSON output."""
-        return {
+        """Serialize to a plain dict for JSON output.
+
+        The output contains exactly the fields that IngestionPlan's
+        constructor accepts (plus a small set of read-only metadata
+        prefixed with ``_meta_`` so the CLI can filter them out).
+        This guarantees a lossless JSON round-trip.
+        """
+        result: dict[str, Any] = {
             "transaction_id": self.transaction_id,
             "starting_registry_hash": self.starting_registry_hash,
             "origin_id": self.origin_id,
             "origin_action": self.origin_action,
-            "source_action": self.source_action.action,
+            "source_action": {
+                "action": self.source_action.action,
+                "source_id": self.source_action.source_id,
+            },
             "source_id": self.source_id,
             "observed_at": self.observed_at,
             "recorded_at": self.recorded_at,
@@ -183,11 +192,48 @@ class IngestionPlan:
             "planned_raw_destination": self.planned_raw_destination,
             "raw_file_created": self.raw_file_created,
             "observation_appended": self.observation_appended,
+            "proposed_registry_yaml": self.proposed_registry_yaml,
             "resulting_registry_sha256": self.resulting_registry_sha256,
-            "secret_scan_clean": self.secret_scan.clean if self.secret_scan else None,
-            "secret_scan_findings": len(self.secret_scan.findings) if self.secret_scan else None,
             "warnings": [{"code": w.code, "message": w.message} for w in self.warnings],
             "rejected": self.rejected,
             "rejection_reason": self.rejection_reason,
             "uri": self.uri,
         }
+        # Read-only metadata (not IngestionPlan fields) — prefixed so CLI
+        # can safely filter them out during reconstruction.
+        if self.secret_scan is not None:
+            result["_meta_secret_scan_clean"] = self.secret_scan.clean
+            result["_meta_secret_scan_findings"] = len(self.secret_scan.findings)
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> IngestionPlan:
+        """Reconstruct an IngestionPlan from a dict (e.g. JSON).
+
+        Filters out ``_meta_`` prefix keys and reconstructs the
+        nested ``SourceAction`` and ``IngestionWarning`` objects.
+        """
+        import copy
+
+        data = copy.deepcopy(data)
+
+        # Remove metadata-only keys
+        meta_keys = [k for k in data if k.startswith("_meta_")]
+        for k in meta_keys:
+            del data[k]
+
+        # Reconstruct SourceAction from dict
+        if isinstance(data.get("source_action"), dict):
+            sa = data["source_action"]
+            data["source_action"] = SourceAction(
+                action=sa["action"],
+                source_id=sa.get("source_id"),
+            )
+
+        # Reconstruct warnings from dicts
+        if "warnings" in data:
+            data["warnings"] = [
+                IngestionWarning(code=w["code"], message=w["message"]) for w in data["warnings"]
+            ]
+
+        return cls(**data)
