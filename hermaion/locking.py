@@ -10,12 +10,15 @@ corrections (defects #1-5):
 - Lock path is inside ``.hermaion/`` to avoid polluting the tree
 - Dead lock detection: stale locks older than *stale_threshold* are
   treated as abandoned and overwritten
+- Runtime directory resolution: .hermaion > .mnemosyne (deprecated),
+  with hard conflict error when both exist
 """
 
 from __future__ import annotations
 
 import os
 import time
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
@@ -32,14 +35,60 @@ class StaleLockDetectedError(LockAcquisitionError):
     """Raised when a stale lock file is detected and forcibly removed."""
 
 
+class RuntimeDirectoryConflictError(LockAcquisitionError):
+    """Raised when both .hermaion/ and .mnemosyne/ directories exist."""
+
+
 # Default stale lock threshold: 1 hour
 _DEFAULT_STALE_THRESHOLD = 3600.0
+
+# Runtime directory names (primary then legacy)
+_PRIMARY_RUNTIME_DIR = ".hermaion"
+_LEGACY_RUNTIME_DIR = ".mnemosyne"
+
+
+def _resolve_runtime_dir(wiki_root: Path) -> Path:
+    """Resolve the runtime directory for *wiki_root*.
+
+    Resolution precedence:
+    1. ``.hermaion/`` — primary directory.
+    2. ``.mnemosyne/`` — legacy directory (deprecated, emits warning).
+
+    If **both** exist, raises ``RuntimeDirectoryConflictError``.
+    """
+    primary = wiki_root / _PRIMARY_RUNTIME_DIR
+    legacy = wiki_root / _LEGACY_RUNTIME_DIR
+
+    primary_exists = primary.exists()
+    legacy_exists = legacy.exists()
+
+    if primary_exists and legacy_exists:
+        raise RuntimeDirectoryConflictError(
+            f"Both runtime directories exist in {wiki_root}: "
+            f".hermaion/ and .mnemosyne/. This is a hard conflict. "
+            "Merge or remove .mnemosyne/ before continuing."
+        )
+
+    if primary_exists:
+        return primary
+
+    if legacy_exists:
+        warnings.warn(
+            "Using legacy runtime directory .mnemosyne/. "
+            "Run 'hermaion doctor' to migrate to .hermaion/.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        return legacy
+
+    # Neither exists — create primary
+    primary.mkdir(parents=True, exist_ok=True)
+    return primary
 
 
 def _lock_path(wiki_root: Path) -> Path:
     """Return the lock file path for *wiki_root*."""
-    lock_dir = wiki_root / ".hermaion"
-    lock_dir.mkdir(parents=True, exist_ok=True)
+    lock_dir = _resolve_runtime_dir(wiki_root)
     return lock_dir / "transaction.lock"
 
 
@@ -55,7 +104,7 @@ def acquire_lock(
     Parameters
     ----------
     wiki_root:
-        The Mnemosyne wiki root directory.
+        The Hermaion wiki root directory.
     timeout:
         Maximum seconds to wait before giving up.
     stale_threshold:
@@ -76,20 +125,22 @@ def acquire_lock(
         If the lock cannot be acquired within *timeout* seconds.
     StaleLockDetectedError
         If a stale lock is detected and forcibly removed.
+    RuntimeDirectoryConflictError
+        If both .hermaion/ and .mnemosyne/ directories exist.
     """
     lock = _lock_path(wiki_root)
     deadline = time.monotonic() + timeout
 
     while time.monotonic() < deadline:
         try:
-            # Attempt exclusive creation — fails if lock exists
+            # Attempt exclusive creation - fails if lock exists
             fd = os.open(str(lock), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
             with os.fdopen(fd, "w") as f:
                 f.write(f"{os.getpid()}\n{datetime.now(UTC).isoformat()}\n")
             return lock
 
         except FileExistsError:
-            # Lock exists — check if it's stale
+            # Lock exists - check if it's stale
             if _is_stale(lock, stale_threshold):
                 _unlink_stale_lock(lock)
                 raise StaleLockDetectedError(
@@ -98,7 +149,7 @@ def acquire_lock(
                     "Retry the operation to re-acquire the lock.",
                 )
 
-            # Lock is active — wait and retry
+            # Lock is active - wait and retry
             time.sleep(poll_interval)
 
     raise LockAcquisitionError(
@@ -115,7 +166,7 @@ def release_lock(wiki_root: Path) -> None:
     Parameters
     ----------
     wiki_root:
-        The Mnemosyne wiki root directory.
+        The Hermaion wiki root directory.
     """
     lock = _lock_path(wiki_root)
     with suppress(FileNotFoundError):
@@ -129,7 +180,7 @@ def locked(wiki_root: Path, **kwargs: float) -> Iterator[None]:
     Parameters
     ----------
     wiki_root:
-        The Mnemosyne wiki root directory.
+        The Hermaion wiki root directory.
     **kwargs:
         Passed through to :func:`acquire_lock`.
     """
@@ -162,7 +213,7 @@ def _is_stale(lock_path: Path, threshold: float) -> bool:
         age = time.time() - lock_path.stat().st_mtime
         return age > threshold
     except (FileNotFoundError, OSError):
-        # Can't stat — treat as not stale (safer)
+        # Can't stat - treat as not stale (safer)
         return False
 
 
