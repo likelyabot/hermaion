@@ -15,8 +15,8 @@ from uuid import UUID
 import pytest
 import yaml
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.identifiers import (
+from hermaion.errors import ValidationError
+from hermaion.identifiers import (
     generate_origin_id,
     generate_source_id,
     generate_transaction_id,
@@ -24,36 +24,36 @@ from mnemosyne.identifiers import (
     validate_source_id,
     validate_transaction_id,
 )
-from mnemosyne.ingestion import (
+from hermaion.ingestion import (
     IngestionPlanner,
     find_matching_source,
     resolve_current_source,
     stage_ingestion,
 )
-from mnemosyne.models import (
+from hermaion.models import (
     Observation,
     Origin,
     SourceRecord,
     SourceRegistry,
 )
-from mnemosyne.origins import (
+from hermaion.origins import (
     OriginService,
     sanitize_locator,
 )
-from mnemosyne.path_safety import PathSafetyError
-from mnemosyne.plans import SecretScanResult
-from mnemosyne.registry import (
+from hermaion.path_safety import PathSafetyError
+from hermaion.plans import SecretScanResult
+from hermaion.registry import (
     compute_registry_sha256,
     load_registry,
     serialize_registry,
     verify_source_hash,
 )
-from mnemosyne.secret_scan import scan_content
-from mnemosyne.source_inspection import (
+from hermaion.secret_scan import scan_content
+from hermaion.source_inspection import (
     inspect_source,
     inspect_source_bytes,
 )
-from mnemosyne.source_paths import (
+from hermaion.source_paths import (
     plan_raw_destination,
     resolve_category,
     validate_raw_path,
@@ -1490,31 +1490,31 @@ class TestPathSafety:
 
     def test_dotdot_traversal(self):
         with pytest.raises(PathSafetyError):
-            from mnemosyne.path_safety import _validate_static
+            from hermaion.path_safety import _validate_static
 
             _validate_static("raw/../knowledge/test.txt")
 
     def test_double_slash(self):
         with pytest.raises(PathSafetyError):
-            from mnemosyne.path_safety import _validate_static
+            from hermaion.path_safety import _validate_static
 
             _validate_static("raw//api//file.txt")
 
     def test_leading_dot(self):
         with pytest.raises(PathSafetyError):
-            from mnemosyne.path_safety import _validate_static
+            from hermaion.path_safety import _validate_static
 
             _validate_static("./raw/api/file.txt")
 
     def test_empty_path(self):
         with pytest.raises(PathSafetyError):
-            from mnemosyne.path_safety import _validate_static
+            from hermaion.path_safety import _validate_static
 
             _validate_static("")
 
     def test_whitespace_only(self):
         with pytest.raises(PathSafetyError):
-            from mnemosyne.path_safety import _validate_static
+            from hermaion.path_safety import _validate_static
 
             _validate_static("   ")
 

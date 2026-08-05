@@ -7,7 +7,7 @@ corrections (defects #1-5):
 - Lock acquisition returns a handle that must be retained
 - Handle is released explicitly in ``finally`` blocks
 - Timeout prevents indefinite blocking
-- Lock path is inside ``.mnemosyne/`` to avoid polluting the tree
+- Lock path is inside ``.hermaion/`` to avoid polluting the tree
 - Dead lock detection: stale locks older than *stale_threshold* are
   treated as abandoned and overwritten
 """
@@ -21,7 +21,7 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
-from mnemosyne.errors import MnemosyneError
+from hermaion.errors import MnemosyneError
 
 
 class LockAcquisitionError(MnemosyneError):
@@ -38,7 +38,7 @@ _DEFAULT_STALE_THRESHOLD = 3600.0
 
 def _lock_path(wiki_root: Path) -> Path:
     """Return the lock file path for *wiki_root*."""
-    lock_dir = wiki_root / ".mnemosyne"
+    lock_dir = wiki_root / ".hermaion"
     lock_dir.mkdir(parents=True, exist_ok=True)
     return lock_dir / "transaction.lock"
 

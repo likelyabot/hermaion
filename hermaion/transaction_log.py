@@ -16,7 +16,7 @@ from typing import Any
 
 import yaml
 
-from mnemosyne.errors import ValidationError
+from hermaion.errors import ValidationError
 
 
 @dataclass(frozen=True)

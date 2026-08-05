@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.identifiers import RandomProvider, SystemClock, SystemRandom
-from mnemosyne.path_safety import _validate_static
+from hermaion.errors import ValidationError
+from hermaion.identifiers import RandomProvider, SystemClock, SystemRandom
+from hermaion.path_safety import _validate_static
 
 # ---------------------------------------------------------------------------
 # Allowed raw categories

@@ -10,19 +10,19 @@ from typing import Literal
 
 import typer
 
-from mnemosyne import __version__
-from mnemosyne.config import generate_config, write_config
-from mnemosyne.errors import (
+from hermaion import __version__
+from hermaion.config import generate_config, write_config
+from hermaion.errors import (
     ConfigError,
     LintError,
     RootDiscoveryError,
     ValidationError,
 )
-from mnemosyne.lint import Severity, format_diagnostics, lint_root
-from mnemosyne.root import discover_root, validate_root
+from hermaion.lint import Severity, format_diagnostics, lint_root
+from hermaion.root import discover_root, validate_root
 
 app = typer.Typer(
-    name="mnemosyne",
+    name="hermaion",
     help="A local-first, Git-native, evidence-backed second brain for Hermes.",
     add_completion=False,
 )
@@ -34,7 +34,7 @@ app = typer.Typer(
 
 def _version_callback(value: bool) -> None:
     if value:
-        typer.echo(f"mnemosyne {__version__}")
+        typer.echo(f"hermaion {__version__}")
         raise typer.Exit()
 
 
@@ -142,14 +142,14 @@ def init(
 
     # .gitignore
     (target / ".gitignore").write_text(
-        "# Mnemosyne instance ignores\nscratch/\nraw/inbox/\n.mnemosyne/\n",
+        "# Hermaion instance ignores\nscratch/\nraw/inbox/\n.hermaion/\n",
         encoding="utf-8",
     )
 
     # README.md
     (target / "README.md").write_text(
         f"# {name}\n\n"
-        f"Mnemosyne instance — {environment} environment.\n\n"
+        f"Hermaion instance — {environment} environment.\n\n"
         f"## Configuration\n\n"
         f"See `config.yaml` for instance settings.\n",
         encoding="utf-8",
@@ -157,12 +157,12 @@ def init(
 
     # AGENTS.md
     (target / "AGENTS.md").write_text(
-        "# Mnemosyne Agent Instructions\n\n"
-        "This directory is a Mnemosyne instance.\n\n"
-        "Use the `mnemosyne` CLI for all operations:\n\n"
-        "- ``mnemosyne init`` — initialize a new instance\n"
-        "- ``mnemosyne doctor`` — inspect instance health\n"
-        "- ``mnemosyne lint`` — validate knowledge and structure\n\n"
+        "# Hermaion Agent Instructions\n\n"
+        "This directory is a Hermaion instance.\n\n"
+        "Use the `hermaion` CLI for all operations:\n\n"
+        "- ``hermaion init`` — initialize a new instance\n"
+        "- ``hermaion doctor`` — inspect instance health\n"
+        "- ``hermaion lint`` — validate knowledge and structure\n\n"
         "Do not write knowledge pages directly; use the validated CLI interface.\n"
         "\n"
         "Search and validated write operations are planned for later phases "
@@ -205,10 +205,10 @@ def init(
     git_env = os.environ.copy()
     git_env["GIT_CONFIG_GLOBAL"] = "/dev/null"
     git_env["GIT_CONFIG_SYSTEM"] = "/dev/null"
-    git_env["GIT_AUTHOR_NAME"] = "mnemosyne-agent"
-    git_env["GIT_AUTHOR_EMAIL"] = "mnemosyne@local"
-    git_env["GIT_COMMITTER_NAME"] = "mnemosyne-agent"
-    git_env["GIT_COMMITTER_EMAIL"] = "mnemosyne@local"
+    git_env["GIT_AUTHOR_NAME"] = "hermaion-agent"
+    git_env["GIT_AUTHOR_EMAIL"] = "hermaion@local"
+    git_env["GIT_COMMITTER_NAME"] = "hermaion-agent"
+    git_env["GIT_COMMITTER_EMAIL"] = "hermaion@local"
 
     try:
         subprocess.run(
@@ -266,7 +266,7 @@ def doctor(
 
     # Config
     try:
-        from mnemosyne.config import load_config
+        from hermaion.config import load_config
 
         config = load_config(wiki_root)
         config_ok = True
@@ -436,10 +436,10 @@ def origin_add(
     Without --dry-run, applies the origin creation to the live wiki
     using the transaction engine (lock, backup, commit, rollback).
     """
-    from mnemosyne.origins import OriginService
-    from mnemosyne.plans import IngestionPlan, SourceAction
-    from mnemosyne.registry import compute_registry_sha256, load_registry, serialize_registry
-    from mnemosyne.transaction import apply_plan
+    from hermaion.origins import OriginService
+    from hermaion.plans import IngestionPlan, SourceAction
+    from hermaion.registry import compute_registry_sha256, load_registry, serialize_registry
+    from hermaion.transaction import apply_plan
 
     try:
         wiki_root = _resolve_root(root)
@@ -537,7 +537,7 @@ def inspect(
     Shows file size, SHA-256 hash, and binary/text classification.
     Does not modify the repository.
     """
-    from mnemosyne.source_inspection import inspect_source
+    from hermaion.source_inspection import inspect_source
 
     wiki_root: Path | None = None
     if root:
@@ -609,7 +609,7 @@ def verify(
 
     registry_path = wiki_root / "raw" / "_sources.yaml"
     try:
-        from mnemosyne.registry import load_registry
+        from hermaion.registry import load_registry
 
         registry = load_registry(registry_path)
     except Exception as exc:
@@ -619,7 +619,7 @@ def verify(
     results: list[dict] = []
     for src in registry.sources:
         # Validate path safety before joining
-        from mnemosyne.path_safety import PathSafetyError, validate_repo_relative_path
+        from hermaion.path_safety import PathSafetyError, validate_repo_relative_path
 
         try:
             resolved_path = validate_repo_relative_path(
@@ -652,7 +652,7 @@ def verify(
             continue
 
         try:
-            from mnemosyne.registry import verify_source_hash
+            from hermaion.registry import verify_source_hash
 
             actual_hash = verify_source_hash(resolved_path)
             match = actual_hash == src.sha256
@@ -745,7 +745,7 @@ def ingest(
     # Load registry
     registry_path = wiki_root / "raw" / "_sources.yaml"
     try:
-        from mnemosyne.registry import load_registry
+        from hermaion.registry import load_registry
 
         registry = load_registry(registry_path)
     except Exception as exc:
@@ -753,7 +753,7 @@ def ingest(
         raise typer.Exit(2)
 
     # Validate origin exists
-    from mnemosyne.identifiers import validate_origin_id
+    from hermaion.identifiers import validate_origin_id
 
     try:
         validate_origin_id(origin_id)
@@ -762,7 +762,7 @@ def ingest(
         raise typer.Exit(1)
 
     # Mandatory secret scan
-    from mnemosyne.secret_scan import scan_content
+    from hermaion.secret_scan import scan_content
 
     try:
         raw_content = file_path.read_bytes()
@@ -773,9 +773,9 @@ def ingest(
         raise typer.Exit(1)
 
     # Build planner
-    from mnemosyne.identifiers import SystemClock, SystemRandom
-    from mnemosyne.ingestion import IngestionPlanner
-    from mnemosyne.transaction import plan_and_apply
+    from hermaion.identifiers import SystemClock, SystemRandom
+    from hermaion.ingestion import IngestionPlanner
+    from hermaion.transaction import plan_and_apply
 
     clock = SystemClock()
     random = SystemRandom()
@@ -871,12 +871,12 @@ def apply_plan_cmd(
     the current state, and applies it with transaction safety.
 
     The plan file is created by running:
-        mnemosyne source ingest <file> --origin <id> --dry-run --format json > plan.json
+        hermaion source ingest <file> --origin <id> --dry-run --format json > plan.json
 
     Or by the planner API directly.
     """
-    from mnemosyne.plans import IngestionPlan
-    from mnemosyne.transaction import apply_plan
+    from hermaion.plans import IngestionPlan
+    from hermaion.transaction import apply_plan
 
     try:
         wiki_root = _resolve_root(root)
@@ -1047,20 +1047,20 @@ def _write_templates(templates_dir: Path, environment: str) -> None:
 
 def _write_hermes_skill(integrations_dir: Path) -> None:
     """Write the Hermes SKILL.md integration contract."""
-    skill_content = """# Mnemosyne — Hermes Integration
+    skill_content = """# Hermaion — Hermes Integration
 
-> Mnemosyne is a local-first, Git-native, evidence-backed second brain.
+> Hermaion is a local-first, Git-native, evidence-backed second brain.
 > This skill defines the supported Hermes integration contract.
 
 ## Overview
 
-Mnemosyne is designed, implemented, and tested primarily for Hermes.
+Hermaion is designed, implemented, and tested primarily for Hermes.
 Integrations for other agents are community-supported and best-effort.
 
 ## Installation
 
 ```bash
-python -m pip install -e /path/to/mnemosyne
+python -m pip install -e /path/to/hermaion
 ```
 
 ## Usage
@@ -1068,36 +1068,36 @@ python -m pip install -e /path/to/mnemosyne
 ### Initialize a new instance
 
 ```bash
-mnemosyne init ./my-wiki --environment home --name "My Mnemosyne"
+hermaion init ./my-wiki --environment home --name "My Hermaion"
 ```
 
 ### Inspect instance health
 
 ```bash
-mnemosyne doctor --root ./my-wiki
+hermaion doctor --root ./my-wiki
 ```
 
 ### Validate knowledge and structure
 
 ```bash
-mnemosyne lint --root ./my-wiki
+hermaion lint --root ./my-wiki
 ```
 
 ## Integration loop
 
 When answering installation-specific questions:
 
-1. **Retrieve** relevant Mnemosyne pages and projects.
+1. **Retrieve** relevant Hermaion pages and projects.
 2. **Inspect** evidence level and freshness.
 3. **Verify** live state when the question depends on current conditions.
 4. **Complete** the user task.
 5. **Decide** whether the result is durable.
 6. **Preserve** useful source evidence.
-7. **Update** Mnemosyne through its validated CLI interface.
+7. **Update** Hermaion through its validated CLI interface.
 
 ## Safety rules
 
-- Use the `mnemosyne` CLI for all operations; do not write files directly.
+- Use the `hermaion` CLI for all operations; do not write files directly.
 - Read-only commands (`doctor`, `lint`) never modify the repository.
 - Automated writes require a clean Git repository.
 - Secrets must not enter the repository.

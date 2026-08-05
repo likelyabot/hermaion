@@ -23,13 +23,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.identifiers import (
+from hermaion.errors import ValidationError
+from hermaion.identifiers import (
     ClockProvider,
     RandomProvider,
     SystemRandom,
 )
-from mnemosyne.ingestion import (
+from hermaion.ingestion import (
     IngestionPlanner,
     observation_already_recorded,
     resolve_current_source,
@@ -37,20 +37,20 @@ from mnemosyne.ingestion import (
     validate_plan_freshness,
     validate_proposed_registry,
 )
-from mnemosyne.models import Observation, Origin, SourceRecord, SourceRegistry
-from mnemosyne.origins import sanitize_locator
-from mnemosyne.path_safety import (
+from hermaion.models import Observation, Origin, SourceRecord, SourceRegistry
+from hermaion.origins import sanitize_locator
+from hermaion.path_safety import (
     PathSafetyError,
     _validate_static,
 )
-from mnemosyne.plans import (
+from hermaion.plans import (
     IngestionPlan,
     SecretScanResult,
     SourceAction,
 )
-from mnemosyne.registry import compute_registry_sha256, serialize_registry
-from mnemosyne.source_inspection import inspect_source
-from mnemosyne.source_paths import plan_raw_destination
+from hermaion.registry import compute_registry_sha256, serialize_registry
+from hermaion.source_inspection import inspect_source
+from hermaion.source_paths import plan_raw_destination
 
 
 @pytest.fixture
@@ -301,7 +301,7 @@ class TestCollisionHandling:
         clock.now_utc.return_value = datetime(2026, 7, 24, 12, 0, 0, tzinfo=UTC)
 
         # Patch at the module level where it's imported
-        with patch("mnemosyne.ingestion.generate_source_id", side_effect=mock_gen):
+        with patch("hermaion.ingestion.generate_source_id", side_effect=mock_gen):
             planner = IngestionPlanner(registry, wiki_root, _clock=clock)
             plan = planner.plan_ingest(
                 source_path=text_source,
@@ -339,7 +339,7 @@ class TestCollisionHandling:
         def always_collide(clock_p, random_p):
             return "src-20260724-00000012"
 
-        with patch("mnemosyne.ingestion.generate_source_id", side_effect=always_collide):
+        with patch("hermaion.ingestion.generate_source_id", side_effect=always_collide):
             planner = IngestionPlanner(registry, wiki_root, _clock=clock)
             plan = planner.plan_ingest(
                 source_path=text_source,
@@ -963,7 +963,7 @@ class TestModuleImports:
     """Verify all public Phase 2A modules import without errors."""
 
     def test_import_identifiers(self) -> None:
-        from mnemosyne import identifiers
+        from hermaion import identifiers
 
         assert hasattr(identifiers, "generate_source_id")
         assert hasattr(identifiers, "generate_transaction_id")
@@ -973,41 +973,41 @@ class TestModuleImports:
         assert hasattr(identifiers, "SystemRandom")
 
     def test_import_registry(self) -> None:
-        from mnemosyne import registry
+        from hermaion import registry
 
         assert hasattr(registry, "compute_registry_sha256")
         assert hasattr(registry, "serialize_registry")
 
     def test_import_origins(self) -> None:
-        from mnemosyne import origins
+        from hermaion import origins
 
         assert hasattr(origins, "OriginService")
 
     def test_import_source_inspection(self) -> None:
-        from mnemosyne import source_inspection
+        from hermaion import source_inspection
 
         assert hasattr(source_inspection, "inspect_source")
         assert hasattr(source_inspection, "SourceInspection")
 
     def test_import_source_paths(self) -> None:
-        from mnemosyne import source_paths
+        from hermaion import source_paths
 
         assert hasattr(source_paths, "plan_raw_destination")
 
     def test_import_plans(self) -> None:
-        from mnemosyne import plans
+        from hermaion import plans
 
         assert hasattr(plans, "IngestionPlan")
         assert hasattr(plans, "SecretScanResult")
         assert hasattr(plans, "SourceAction")
 
     def test_import_secret_scan(self) -> None:
-        from mnemosyne import secret_scan
+        from hermaion import secret_scan
 
         assert hasattr(secret_scan, "scan_content")
 
     def test_import_ingestion(self) -> None:
-        from mnemosyne import ingestion
+        from hermaion import ingestion
 
         assert hasattr(ingestion, "IngestionPlanner")
         assert hasattr(ingestion, "stage_ingestion")
@@ -1015,7 +1015,7 @@ class TestModuleImports:
         assert hasattr(ingestion, "validate_plan_freshness")
 
     def test_import_path_safety(self) -> None:
-        from mnemosyne import path_safety
+        from hermaion import path_safety
 
         assert hasattr(path_safety, "validate_repo_relative_path")
         assert hasattr(path_safety, "PathSafetyError")

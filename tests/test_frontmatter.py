@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mnemosyne.markdown import format_frontmatter, parse_frontmatter
+from hermaion.markdown import format_frontmatter, parse_frontmatter
 
 
 def test_parse_valid_frontmatter() -> None:

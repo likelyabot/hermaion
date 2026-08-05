@@ -79,12 +79,13 @@ dmypy.json
 # Virtual environments
 .venv/
 
-# Mnemosyne instance directories (scratch and inbox are transient)
+# Hermaion instance directories (scratch, inbox, runtime)
 scratch/
 raw/inbox/
 
-# Generated caches
-.mnemosyne/
+# Hermaion runtime lock files
+.hermaion/
+.mnemosyne/  # deprecated, backward compat
 
 # OS files
 .DS_Store
@@ -97,4 +98,3 @@ test-output/
 # Virtual env for development
 .venv/
 mnemosyne_demo/
-.mnemosyne/

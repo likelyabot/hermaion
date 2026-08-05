@@ -22,8 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.identifiers import (
+from hermaion.errors import ValidationError
+from hermaion.identifiers import (
     ClockProvider,
     RandomProvider,
     SystemClock,
@@ -31,20 +31,20 @@ from mnemosyne.identifiers import (
     generate_source_id,
     generate_transaction_id,
 )
-from mnemosyne.models import Observation, SourceRecord, SourceRegistry
-from mnemosyne.origins import OriginService
-from mnemosyne.plans import (
+from hermaion.models import Observation, SourceRecord, SourceRegistry
+from hermaion.origins import OriginService
+from hermaion.plans import (
     IngestionPlan,
     IngestionWarning,
     SecretScanResult,
     SourceAction,
 )
-from mnemosyne.registry import (
+from hermaion.registry import (
     compute_registry_sha256,
     serialize_registry,
 )
-from mnemosyne.source_inspection import SourceInspection, inspect_source
-from mnemosyne.source_paths import plan_raw_destination
+from hermaion.source_inspection import SourceInspection, inspect_source
+from hermaion.source_paths import plan_raw_destination
 
 if TYPE_CHECKING:
     pass

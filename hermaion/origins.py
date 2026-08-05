@@ -14,13 +14,13 @@ import re
 from dataclasses import dataclass, field
 from urllib.parse import parse_qs, urlparse, urlunparse
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.identifiers import (
+from hermaion.errors import ValidationError
+from hermaion.identifiers import (
     UUIDProvider,
     generate_origin_id,
     validate_origin_id,
 )
-from mnemosyne.models import Origin, SourceRegistry
+from hermaion.models import Origin, SourceRegistry
 
 # ---------------------------------------------------------------------------
 # Credential stripping

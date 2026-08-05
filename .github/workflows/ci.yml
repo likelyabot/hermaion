@@ -27,12 +27,12 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Type check
-        run: mypy mnemosyne
+        run: mypy hermaion
       - name: CLI smoke test
         run: |
-          mnemosyne --help
-          python -m mnemosyne --help
+          hermaion --help
+          python -m hermaion --help
       - name: Example wiki validation
         run: |
-          mnemosyne doctor --root examples/home-lab-demo
-          mnemosyne lint --root examples/home-lab-demo
+          hermaion doctor --root examples/home-lab-demo
+          hermaion lint --root examples/home-lab-demo

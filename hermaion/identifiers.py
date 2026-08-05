@@ -138,20 +138,20 @@ def generate_transaction_id(
 
 def validate_origin_id(value: str) -> None:
     """Raise ``ValueError`` if *value* is not a valid origin ID."""
-    from mnemosyne.models import _validate_origin_id as _v
+    from hermaion.models import _validate_origin_id as _v
 
     _v(value)
 
 
 def validate_source_id(value: str) -> None:
     """Raise ``ValueError`` if *value* is not a valid source ID."""
-    from mnemosyne.models import _validate_source_id as _v
+    from hermaion.models import _validate_source_id as _v
 
     _v(value)
 
 
 def validate_transaction_id(value: str) -> None:
     """Raise ``ValueError`` if *value* is not a valid transaction ID."""
-    from mnemosyne.models import _validate_transaction_id as _v
+    from hermaion.models import _validate_transaction_id as _v
 
     _v(value)

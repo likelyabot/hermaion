@@ -11,7 +11,7 @@ def test_init_creates_all_required_files(tmp_path: Path) -> None:
     """A02: All required files and directories are created."""
     wiki = tmp_path / "demo"
     subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki)],
+        [sys.executable, "-m", "hermaion", "init", str(wiki)],
         capture_output=True,
         text=True,
         check=True,
@@ -71,7 +71,7 @@ def test_init_version_file(tmp_path: Path) -> None:
     """A02: platform/VERSION is set correctly."""
     wiki = tmp_path / "demo"
     subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki)],
+        [sys.executable, "-m", "hermaion", "init", str(wiki)],
         capture_output=True,
         text=True,
         check=True,
@@ -84,7 +84,7 @@ def test_init_config_environment(tmp_path: Path) -> None:
     """A02: Config reflects the chosen environment."""
     wiki = tmp_path / "demo"
     subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki), "-e", "work"],
+        [sys.executable, "-m", "hermaion", "init", str(wiki), "-e", "work"],
         capture_output=True,
         text=True,
         check=True,
@@ -97,13 +97,13 @@ def test_init_rerun_refuses(tmp_path: Path) -> None:
     """A02: Re-running init on an existing wiki refuses safely."""
     wiki = tmp_path / "demo"
     subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki)],
+        [sys.executable, "-m", "hermaion", "init", str(wiki)],
         capture_output=True,
         text=True,
         check=True,
     )
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki)],
+        [sys.executable, "-m", "hermaion", "init", str(wiki)],
         capture_output=True,
         text=True,
     )

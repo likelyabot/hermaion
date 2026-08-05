@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from mnemosyne.root import discover_root, validate_root
+from hermaion.root import discover_root, validate_root
 
 
 @pytest.fixture()
@@ -16,7 +16,7 @@ def valid_wiki(tmp_path: Path) -> Path:
     """Create a minimal valid Mnemosyne wiki."""
     wiki = tmp_path / "wiki"
     wiki.mkdir()
-    (wiki / "config.yaml").write_text('mnemosyne_version: "0.1.0-alpha"\n')
+    (wiki / "config.yaml").write_text('hermaion_version: "0.1.0-alpha"\n')
     (wiki / "platform").mkdir()
     (wiki / "platform" / "VERSION").write_text("0.1.0-alpha\n")
     (wiki / "platform" / "templates").mkdir()
@@ -34,8 +34,8 @@ def test_explicit_valid_root(valid_wiki: Path) -> None:
 
 
 def test_env_valid_root(valid_wiki: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A03: MNEMOSYNE_ROOT with valid wiki succeeds."""
-    monkeypatch.setenv("MNEMOSYNE_ROOT", str(valid_wiki))
+    """A03: HERMAION_ROOT with valid wiki succeeds."""
+    monkeypatch.setenv("HERMAION_ROOT", str(valid_wiki))
     root = discover_root()
     assert root == valid_wiki.resolve()
 

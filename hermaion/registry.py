@@ -13,8 +13,8 @@ from typing import Any
 
 import yaml
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.models import SourceRegistry
+from hermaion.errors import ValidationError
+from hermaion.models import SourceRegistry
 
 # ---------------------------------------------------------------------------
 # Loading

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from mnemosyne.locking import (
+from hermaion.locking import (
     LockAcquisitionError,
     StaleLockDetectedError,
     acquire_lock,
@@ -77,10 +77,10 @@ class TestLockAcquisition:
         assert lock2.exists()
         release_lock(wiki_root)
 
-    def test_lock_file_in_mnemosyne_dir(self, wiki_root: Path) -> None:
-        """Lock file is created in .mnemosyne/ directory."""
+    def test_lock_file_in_hermaion_dir(self, wiki_root: Path) -> None:
+        """Lock file is created in .hermaion/ directory."""
         lock = acquire_lock(wiki_root, timeout=1.0)
-        assert lock.parent == wiki_root / ".mnemosyne"
+        assert lock.parent == wiki_root / ".hermaion"
         assert lock.name == "transaction.lock"
         release_lock(wiki_root)
 
@@ -137,7 +137,7 @@ class TestIsLocked:
 class TestReleaseLock:
     def test_release_nonexistent_lock(self, wiki_root: Path) -> None:
         """Releasing a non-existent lock does not raise."""
-        (wiki_root / ".mnemosyne").mkdir(exist_ok=True)
+        (wiki_root / ".hermaion").mkdir(exist_ok=True)
         release_lock(wiki_root)  # Should not raise
 
 

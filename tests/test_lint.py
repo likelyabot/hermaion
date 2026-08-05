@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from mnemosyne.config import generate_config, write_config
-from mnemosyne.lint import Severity, lint_root
+from hermaion.config import generate_config, write_config
+from hermaion.lint import Severity, lint_root
 
 # -----------------------------------------------------------------------
 # B01: Valid home lint

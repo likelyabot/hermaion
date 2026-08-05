@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from mnemosyne.errors import RootDiscoveryError
+from hermaion.errors import RootDiscoveryError
 
 # Required markers that identify a valid Mnemosyne instance.
 REQUIRED_MARKERS: list[str] = [
@@ -55,7 +55,7 @@ def discover_root(explicit_root: Path | None = None) -> Path:
 
     Priority:
     1. Explicit ``--root`` argument.
-    2. ``MNEMOSYNE_ROOT`` environment variable.
+    2. ``HERMAION_ROOT`` environment variable.
     3. Git ``--show-toplevel``.
     4. Fail with a clear error.
 
@@ -71,7 +71,7 @@ def discover_root(explicit_root: Path | None = None) -> Path:
         candidates.append((explicit_root.resolve(), True))
 
     # 2. Environment variable
-    env_root = os.environ.get("MNEMOSYNE_ROOT")
+    env_root = os.environ.get("HERMAION_ROOT")
     if env_root:
         resolved = Path(env_root).resolve()
         if not candidates or candidates[0][0] != resolved:
@@ -85,7 +85,7 @@ def discover_root(explicit_root: Path | None = None) -> Path:
 
     if not candidates:
         raise RootDiscoveryError(
-            "Cannot discover Mnemosyne root: no explicit root, MNEMOSYNE_ROOT not set, "
+            "Cannot discover Mnemosyne root: no explicit root, HERMAION_ROOT not set, "
             "and no Git repository found in ancestors."
         )
 

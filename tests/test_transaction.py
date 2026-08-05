@@ -8,30 +8,30 @@ from pathlib import Path
 
 import pytest
 
-from mnemosyne.identifiers import (
+from hermaion.identifiers import (
     ClockProvider,
     RandomProvider,
     SystemClock,
     SystemRandom,
 )
-from mnemosyne.models import Origin, SourceRecord, SourceRegistry
-from mnemosyne.plans import (
+from hermaion.models import Origin, SourceRecord, SourceRegistry
+from hermaion.plans import (
     IngestionPlan,
     SecretScanResult,
     SourceAction,
 )
-from mnemosyne.registry import (
+from hermaion.registry import (
     compute_registry_sha256,
     load_registry,
     serialize_registry,
 )
-from mnemosyne.transaction import (
+from hermaion.transaction import (
     TransactionError,
     TransactionResult,
     apply_plan,
     plan_and_apply,
 )
-from mnemosyne.transaction_log import is_transaction_applied
+from hermaion.transaction_log import is_transaction_applied
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -59,8 +59,8 @@ def wiki_root_with_git(tmp_path: Path) -> Path:
     git_env["GIT_COMMITTER_NAME"] = "test"
     git_env["GIT_COMMITTER_EMAIL"] = "test@test.com"
 
-    # Add .gitignore to exclude .mnemosyne/ from tracking
-    (root / ".gitignore").write_text(".mnemosyne/\nscratch/\nraw/inbox/\n", encoding="utf-8")
+    # Add .gitignore to exclude .hermaion/ from tracking
+    (root / ".gitignore").write_text(".hermaion/\nscratch/\nraw/inbox/\n", encoding="utf-8")
 
     subprocess.run(
         ["git", "init", "-b", "main"], cwd=root, capture_output=True, check=True, env=git_env
@@ -162,7 +162,7 @@ class TestApplyPlanRejected:
 class TestApplyPlanIdempotent:
     def test_already_applied_is_noop(self, wiki_root_with_origin: Path) -> None:
         """Re-applying the same transaction_id returns success without changes."""
-        from mnemosyne.transaction_log import append_transaction
+        from hermaion.transaction_log import append_transaction
 
         # Record the transaction as already applied
         append_transaction(
@@ -427,7 +427,7 @@ class TestPlanSerializationRoundTrip:
     proposed_registry_yaml."""
 
     def _make_plan(self) -> IngestionPlan:
-        from mnemosyne.plans import (
+        from hermaion.plans import (
             IngestionPlan,
             IngestionWarning,
             SecretScanResult,
@@ -483,7 +483,7 @@ class TestPlanSerializationRoundTrip:
 
         Read-only metadata keys use _meta_ prefix so they can be filtered.
         """
-        from mnemosyne.plans import IngestionPlan
+        from hermaion.plans import IngestionPlan
 
         plan = self._make_plan()
         d = plan.to_dict()
@@ -500,7 +500,7 @@ class TestPlanSerializationRoundTrip:
 
     def test_from_dict_reconstructs_source_action(self) -> None:
         """from_dict() reconstructs source_action as SourceAction dataclass."""
-        from mnemosyne.plans import SourceAction
+        from hermaion.plans import SourceAction
 
         plan = self._make_plan()
         d = plan.to_dict()
@@ -519,7 +519,7 @@ class TestPlanSerializationRoundTrip:
 
     def test_from_dict_reconstructs_warnings(self) -> None:
         """from_dict() reconstructs IngestionWarning objects from dicts."""
-        from mnemosyne.plans import IngestionWarning
+        from hermaion.plans import IngestionWarning
 
         plan = self._make_plan()
         d = plan.to_dict()
@@ -579,7 +579,7 @@ class TestPlanSerializationRoundTrip:
 
     def test_from_dict_strips_meta_keys(self) -> None:
         """from_dict() removes _meta_ prefix keys before construction."""
-        from mnemosyne.plans import IngestionPlan
+        from hermaion.plans import IngestionPlan
 
         plan = self._make_plan()
         d = plan.to_dict()
@@ -592,7 +592,7 @@ class TestPlanSerializationRoundTrip:
     def test_from_dict_with_no_meta_keys(self) -> None:
         """from_dict() works when no _meta_ keys are present (e.g. plan
         created without secret_scan)."""
-        from mnemosyne.plans import IngestionPlan
+        from hermaion.plans import IngestionPlan
 
         d = {
             "transaction_id": "txn-test",
@@ -608,7 +608,7 @@ class TestPlanSerializationRoundTrip:
 
     def test_from_dict_isolation_does_not_mutate_input(self) -> None:
         """from_dict() uses deepcopy so the input dict is not mutated."""
-        from mnemosyne.plans import IngestionPlan
+        from hermaion.plans import IngestionPlan
 
         d = {
             "transaction_id": "txn-test",

@@ -8,7 +8,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, Field
 
-from mnemosyne.errors import ConfigError
+from hermaion.errors import ConfigError
 
 # ---------------------------------------------------------------------------
 # Sub-models
@@ -66,8 +66,8 @@ class SecurityConfig(BaseModel):
 class GitConfig(BaseModel):
     """Git identity for automated commits."""
 
-    commit_user: str = "mnemosyne-agent"
-    commit_email: str = "mnemosyne@local"
+    commit_user: str = "hermaion-agent"
+    commit_email: str = "hermaion@local"
 
 
 # ---------------------------------------------------------------------------
@@ -78,7 +78,7 @@ class GitConfig(BaseModel):
 class MnemosyneConfig(BaseModel):
     """Complete Mnemosyne instance configuration."""
 
-    mnemosyne_version: str = Field(default="0.1.0-alpha", min_length=1)
+    hermaion_version: str = Field(default="0.1.0-alpha", min_length=1)
     wiki_schema_version: str = Field(default="0.1", min_length=1)
 
     environment: Literal["home", "work"] = "home"

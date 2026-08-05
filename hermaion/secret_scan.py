@@ -17,8 +17,8 @@ import tempfile
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.plans import SecretFinding, SecretScanResult
+from hermaion.errors import ValidationError
+from hermaion.plans import SecretFinding, SecretScanResult
 
 if TYPE_CHECKING:
     pass
@@ -105,7 +105,7 @@ def scan_content(
         with tempfile.NamedTemporaryFile(
             mode="wb",
             delete=False,
-            prefix="mnemosyne_scan_",
+            prefix="hermaion_scan_",
             suffix=suffix,
         ) as tmp:
             # Try to decode as text for scanning

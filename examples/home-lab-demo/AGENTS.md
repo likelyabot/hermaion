@@ -1,11 +1,11 @@
-# Mnemosyne Agent Instructions
+# Hermaion Agent Instructions
 
-This directory is a Mnemosyne instance.
+This directory is a Hermaion instance.
 
-Use the `mnemosyne` CLI for all operations:
+Use the `hermaion` CLI for all operations:
 
-- ``mnemosyne doctor`` — inspect instance health
-- ``mnemosyne lint`` — validate knowledge and structure
+- ``hermaion doctor`` — inspect instance health
+- ``hermaion lint`` — validate knowledge and structure
 
 Do not write knowledge pages directly; use the validated CLI interface.
 

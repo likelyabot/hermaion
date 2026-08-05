@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.transaction_log import (
+from hermaion.errors import ValidationError
+from hermaion.transaction_log import (
     append_transaction,
     get_applied_transactions,
     is_transaction_applied,

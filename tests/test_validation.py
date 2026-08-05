@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from mnemosyne.models import (
+from hermaion.models import (
     TRANSACTION_ID_PATTERN,
     KnowledgePage,
     ProjectPage,

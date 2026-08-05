@@ -1,6 +1,6 @@
-# Mnemosyne instance configuration — synthetic example
+# Hermaion instance configuration — synthetic example
 environment: home
-mnemosyne_version: "0.1.0-alpha"
+hermaion_version: "0.1.0-alpha"
 instance_name: "Home Lab Demo"
 classification:
   default: internal

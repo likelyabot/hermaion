@@ -1,6 +1,6 @@
 """Transaction engine — BEGIN / COMMIT / ROLLBACK for live wiki mutation.
 
-Takes a validated :class:`mnemosyne.plans.IngestionPlan`, verifies it
+Takes a validated :class:`hermaion.plans.IngestionPlan`, verifies it
 against the current state, then applies it to the live repository with
 full rollback on failure.
 
@@ -23,19 +23,19 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from mnemosyne.errors import MnemosyneError, ValidationError
-from mnemosyne.identifiers import ClockProvider, RandomProvider, SystemClock, SystemRandom
-from mnemosyne.ingestion import (
+from hermaion.errors import MnemosyneError, ValidationError
+from hermaion.identifiers import ClockProvider, RandomProvider, SystemClock, SystemRandom
+from hermaion.ingestion import (
     IngestionPlanner,
     StagingResult,
     stage_ingestion,
     validate_plan_freshness,
     validate_proposed_registry,
 )
-from mnemosyne.locking import LockAcquisitionError, acquire_lock, release_lock
-from mnemosyne.plans import IngestionPlan, SecretScanResult
-from mnemosyne.registry import compute_registry_sha256, load_registry, verify_source_hash
-from mnemosyne.transaction_log import append_transaction, is_transaction_applied
+from hermaion.locking import LockAcquisitionError, acquire_lock, release_lock
+from hermaion.plans import IngestionPlan, SecretScanResult
+from hermaion.registry import compute_registry_sha256, load_registry, verify_source_hash
+from hermaion.transaction_log import append_transaction, is_transaction_applied
 
 
 class TransactionError(MnemosyneError):
@@ -85,10 +85,10 @@ def _git_commit(wiki_root: Path, message: str) -> None:
     git_env = os.environ.copy()
     git_env["GIT_CONFIG_GLOBAL"] = "/dev/null"
     git_env["GIT_CONFIG_SYSTEM"] = "/dev/null"
-    git_env["GIT_AUTHOR_NAME"] = "mnemosyne-agent"
-    git_env["GIT_AUTHOR_EMAIL"] = "mnemosyne@local"
-    git_env["GIT_COMMITTER_NAME"] = "mnemosyne-agent"
-    git_env["GIT_COMMITTER_EMAIL"] = "mnemosyne@local"
+    git_env["GIT_AUTHOR_NAME"] = "hermaion-agent"
+    git_env["GIT_AUTHOR_EMAIL"] = "hermaion@local"
+    git_env["GIT_COMMITTER_NAME"] = "hermaion-agent"
+    git_env["GIT_COMMITTER_EMAIL"] = "hermaion@local"
 
     subprocess.run(
         ["git", "add", "."],
@@ -161,7 +161,7 @@ def plan_and_apply(
 ) -> TransactionResult:
     """Plan, stage, and apply an ingestion in a single call.
 
-    This is the primary entry point for the ``mnemosyne ingest`` command
+    This is the primary entry point for the ``hermaion ingest`` command
     without ``--dry-run``.  It builds the plan, stages the content, then
     applies it — all under a single lock.
 

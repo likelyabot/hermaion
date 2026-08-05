@@ -9,8 +9,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.path_safety import PathSafetyError
+from hermaion.errors import ValidationError
+from hermaion.path_safety import PathSafetyError
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -117,13 +117,13 @@ def _validate_related_path(value: str) -> str:
 
     This performs static checks only (no filesystem access).  Full
     filesystem-level checks (symlinks, containment) are done in
-    :func:`mnemosyne.path_safety.validate_repo_relative_path`.
+    :func:`hermaion.path_safety.validate_repo_relative_path`.
     """
     if not isinstance(value, str):
         raise ValueError(f"Related path must be a string, got {type(value).__name__}")
     # Delegate to the shared static validator
     try:
-        from mnemosyne.path_safety import _validate_static
+        from hermaion.path_safety import _validate_static
 
         _validate_static(value, label="related path")
     except PathSafetyError as exc:
@@ -414,7 +414,7 @@ class SourceRecord(BaseModel):
             raise ValueError(f"Source path must be repository-relative under raw/, got '{v}'")
         # Use static checks from path_safety
         try:
-            from mnemosyne.path_safety import _validate_static
+            from hermaion.path_safety import _validate_static
 
             _validate_static(v, label="source path")
         except PathSafetyError as exc:

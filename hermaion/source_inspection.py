@@ -11,8 +11,8 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.path_safety import PathSafetyError, validate_repo_relative_path
+from hermaion.errors import ValidationError
+from hermaion.path_safety import PathSafetyError, validate_repo_relative_path
 
 # ---------------------------------------------------------------------------
 # Binary classification heuristics
