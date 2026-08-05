@@ -45,7 +45,7 @@ def validate_repo_relative_path(
     candidate:
         The path string to validate (e.g. ``"knowledge/services/page.md"``).
     root:
-        The resolved Mnemosyne root directory.
+        The resolved Hermaion root directory.
     required_prefix:
         If given, the resolved path must start with this prefix relative to
         *root* (e.g. ``"raw"`` for source files).  Checked as a directory

@@ -1,4 +1,4 @@
-"""Read-only lint engine for Mnemosyne instances."""
+"""Read-only lint engine for Hermaion instances."""
 
 from __future__ import annotations
 

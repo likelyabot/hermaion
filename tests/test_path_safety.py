@@ -330,7 +330,7 @@ Content.
         assert len(source_errors) >= 1
 
     def test_lint_exits_nonzero_on_missing_evidence(self, tmp_path: Path) -> None:
-        """Integration: mnemosyne lint exits nonzero when evidence is missing."""
+        """Integration: hermaion lint exits nonzero when evidence is missing."""
         import subprocess
         import sys
 

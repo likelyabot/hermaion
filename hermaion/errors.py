@@ -1,4 +1,4 @@
-"""Mnemosyne exception hierarchy."""
+"""Hermaion exception hierarchy."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ from pathlib import Path
 
 
 class MnemosyneError(Exception):
-    """Base exception for all Mnemosyne errors."""
+    """Base exception for all Hermaion errors."""
 
 
 class RootDiscoveryError(MnemosyneError):
-    """Could not discover or validate a Mnemosyne wiki root."""
+    """Could not discover or validate a Hermaion wiki root."""
 
     def __init__(self, message: str, *, missing_markers: list[Path] | None = None) -> None:
         super().__init__(message)

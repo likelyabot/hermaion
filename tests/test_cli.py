@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def test_help_command() -> None:
-    """A01: mnemosyne --help succeeds."""
+    """A01: hermaion --help succeeds."""
     result = subprocess.run(
         [sys.executable, "-m", "hermaion", "--help"],
         capture_output=True,
@@ -19,7 +19,7 @@ def test_help_command() -> None:
 
 
 def test_version_command() -> None:
-    """A01: mnemosyne --version prints version."""
+    """A01: hermaion --version prints version."""
     result = subprocess.run(
         [sys.executable, "-m", "hermaion", "--version"],
         capture_output=True,

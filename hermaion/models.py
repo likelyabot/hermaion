@@ -1,4 +1,4 @@
-"""Core Mnemosyne Pydantic models for knowledge pages, project pages, and source registry."""
+"""Core Hermaion Pydantic models for knowledge pages, project pages, and source registry."""
 
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ def _validate_related_path(value: str) -> str:
 
 
 class KnowledgePage(BaseModel):
-    """Mnemosyne knowledge page model."""
+    """Hermaion knowledge page model."""
 
     title: str = Field(min_length=1)
     type: KnowledgeType
@@ -257,7 +257,7 @@ class KnowledgePage(BaseModel):
 
 
 class ProjectPage(BaseModel):
-    """Mnemosyne project page model."""
+    """Hermaion project page model."""
 
     title: str = Field(min_length=1)
     type: Literal["project"] = "project"

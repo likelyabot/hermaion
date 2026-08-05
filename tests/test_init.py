@@ -1,4 +1,4 @@
-"""Tests for `mnemosyne init` — scenario A02."""
+"""Tests for `hermaion init` — scenario A02."""
 
 from __future__ import annotations
 

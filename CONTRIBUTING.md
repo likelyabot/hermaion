@@ -1,10 +1,10 @@
-# Contributing to Mnemosyne
+# Contributing to Hermaion
 
-Thank you for your interest in contributing to Mnemosyne!
+Thank you for your interest in contributing to Hermaion!
 
 ## License
 
-Mnemosyne is licensed under the MIT License (Copyright (c) 2026 Mnemosyne Project). By submitting a contribution (pull request, issue, documentation, or any other form of input), you agree that your contribution is provided under the project's MIT License.
+Hermaion is licensed under the MIT License (Copyright (c) 2026 Hermaion Project). By submitting a contribution (pull request, issue, documentation, or any other form of input), you agree that your contribution is provided under the project's MIT License.
 
 **No Contributor License Agreement (CLA) is required.**
 
@@ -20,8 +20,8 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ruff check .
 ruff format --check .
-mypy mnemosyne
-mnemosyne --help
+mypy hermaion
+hermaion --help
 ```
 
 5. Submit a pull request with a clear description of the change
@@ -37,4 +37,4 @@ mnemosyne --help
 
 ## Scope
 
-Mnemosyne is built and officially supported primarily for **Hermes**. Contributions that improve Hermes integration are the highest priority. Compatibility with other agents is best-effort, community-supported, or available through forks.
+Hermaion is built and officially supported primarily for **Hermes**. Contributions that improve Hermes integration are the highest priority. Compatibility with other agents is best-effort, community-supported, or available through forks.

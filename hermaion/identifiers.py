@@ -1,4 +1,4 @@
-"""Identifier generation and validation for Mnemosyne source registry.
+"""Identifier generation and validation for Hermaion source registry.
 
 Generates deterministic, injectable identifiers:
   origin-<UUIDv4>

@@ -81,7 +81,7 @@ def _check_git_clean(wiki_root: Path) -> None:
 
 
 def _git_commit(wiki_root: Path, message: str) -> None:
-    """Stage and commit changes with the Mnemosyne Project identity."""
+    """Stage and commit changes with the Hermaion Project identity."""
     git_env = os.environ.copy()
     git_env["GIT_CONFIG_GLOBAL"] = "/dev/null"
     git_env["GIT_CONFIG_SYSTEM"] = "/dev/null"
@@ -170,7 +170,7 @@ def plan_and_apply(
     source_path:
         Path to the source file to ingest.
     wiki_root:
-        The Mnemosyne wiki root.
+        The Hermaion wiki root.
     origin_id:
         The origin ID to associate with this ingestion.
     source_type:
@@ -274,7 +274,7 @@ def apply_plan(
     plan:
         The ingestion plan to apply.  Must not be rejected.
     wiki_root:
-        The Mnemosyne wiki root.
+        The Hermaion wiki root.
     staging_result:
         Pre-computed staging result.  If ``None`` and the plan does not
         create raw files (e.g. append-observation), the engine stages

@@ -1,63 +1,63 @@
-# Mnemosyne — Hermes Integration
+# Hermaion — Hermes Integration
 
-> Mnemosyne is a local-first, Git-native, evidence-backed second brain.
+> Hermaion is a local-first, Git-native, evidence-backed second brain.
 > This skill defines the supported Hermes integration contract.
 
 ## Overview
 
-Mnemosyne is designed, implemented, and tested primarily for Hermes.
+Hermaion is designed, implemented, and tested primarily for Hermes.
 Integrations for other agents are community-supported and best-effort.
 
 ## Installation
 
 ```bash
 # With secret scanning (recommended)
-python -m pip install -e /path/to/mnemosyne[secret-scanning]
+python -m pip install -e /path/to/hermaion[secret-scanning]
 
 # Without secret scanning
-python -m pip install -e /path/to/mnemosyne
+python -m pip install -e /path/to/hermaion
 ```
 
 ## Quick start
 
 ```bash
 # Initialize a new instance
-mnemosyne init ./my-wiki --environment home --name "My Mnemosyne"
+hermaion init ./my-wiki --environment home --name "My Hermaion"
 
 # Inspect instance health
-mnemosyne doctor --root ./my-wiki
+hermaion doctor --root ./my-wiki
 
 # Validate knowledge and structure
-mnemosyne lint --root ./my-wiki
+hermaion lint --root ./my-wiki
 ```
 
 ## Integration loop
 
 When answering installation-specific questions, follow this loop:
 
-1. **Retrieve** relevant Mnemosyne pages and projects using `mnemosyne` CLI or direct file reads.
+1. **Retrieve** relevant Hermaion pages and projects using `hermaion` CLI or direct file reads.
 2. **Inspect** evidence level (`verification`) and freshness (`last_verified`).
 3. **Verify** live state when the question depends on current conditions — stored knowledge is not proof of current state.
 4. **Complete** the user task.
 5. **Decide** whether the result is durable.
 6. **Preserve** useful source evidence.
-7. **Update** Mnemosyne through its validated CLI interface.
+7. **Update** Hermaion through its validated CLI interface.
 
 ## Safety rules
 
-- Use the `mnemosyne` CLI for all operations; do not write knowledge files directly.
+- Use the `hermaion` CLI for all operations; do not write knowledge files directly.
 - Read-only commands (`doctor`, `lint`) never modify the repository.
 - Automated writes require a clean Git repository (Phase 2+).
 - Secrets must not enter the repository.
 - Classification policy must be respected.
-- Mnemosyne is not a conversation-history store — only promote durable knowledge.
+- Hermaion is not a conversation-history store — only promote durable knowledge.
 
 ## Root discovery
 
-Mnemosyne locates the wiki root through:
+Hermaion locates the wiki root through:
 1. Explicit `--root PATH` argument
 2. `MNEMOSYNE_ROOT` environment variable
-3. Git `--show-toplevel` (must contain Mnemosyne markers)
+3. Git `--show-toplevel` (must contain Hermaion markers)
 
 ## Knowledge page types
 
@@ -103,7 +103,7 @@ The Phase 2A implementation adds:
 The Phase 2B implementation adds transaction safety for live mutation:
 
 ### Repository Locking
-- File-based lock at `.mnemosyne/transaction.lock` with PID + timestamp
+- File-based lock at `.hermaion/transaction.lock` with PID + timestamp
 - Configurable timeout and stale-lock detection (default 1-hour threshold)
 - Context manager for clean acquire/release
 
@@ -120,9 +120,9 @@ The Phase 2B implementation adds transaction safety for live mutation:
 - `apply_plan()` for explicit two-phase mode
 
 ### CLI Commands
-- `mnemosyne origin add` — Applies directly (no `--dry-run` required)
-- `mnemosyne source ingest` — Applies with transaction safety
-- `mnemosyne apply <plan.json>` — Two-phase workflow (plan → review → apply)
+- `hermaion origin add` — Applies directly (no `--dry-run` required)
+- `hermaion source ingest` — Applies with transaction safety
+- `hermaion apply <plan.json>` — Two-phase workflow (plan → review → apply)
 - `--dry-run` still available on `origin add` and `source ingest` for preview
 
 ## Safety rules (Phase 2B)
@@ -135,4 +135,4 @@ The Phase 2B implementation adds transaction safety for live mutation:
 
 ## Non-Hermes integrations
 
-Mnemosyne is a Hermes-first project. Compatibility with other agents is community-supported, best-effort, and outside the v0.1 support commitment.
+Hermaion is a Hermes-first project. Compatibility with other agents is community-supported, best-effort, and outside the v0.1 support commitment.

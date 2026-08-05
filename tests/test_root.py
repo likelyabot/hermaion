@@ -13,7 +13,7 @@ from hermaion.root import discover_root, validate_root
 
 @pytest.fixture()
 def valid_wiki(tmp_path: Path) -> Path:
-    """Create a minimal valid Mnemosyne wiki."""
+    """Create a minimal valid Hermaion wiki."""
     wiki = tmp_path / "wiki"
     wiki.mkdir()
     (wiki / "config.yaml").write_text('hermaion_version: "0.1.0-alpha"\n')

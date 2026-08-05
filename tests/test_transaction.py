@@ -1,4 +1,4 @@
-"""Tests for the transaction engine (mnemosyne/transaction)."""
+"""Tests for the transaction engine (hermaion/transaction)."""
 
 from __future__ import annotations
 

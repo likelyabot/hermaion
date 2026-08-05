@@ -1,4 +1,4 @@
-"""Tests for the repository locking adapter (mnemosyne/locking)."""
+"""Tests for the repository locking adapter (hermaion/locking)."""
 
 from __future__ import annotations
 

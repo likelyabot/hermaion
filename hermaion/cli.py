@@ -1,4 +1,4 @@
-"""Mnemosyne command-line interface."""
+"""Hermaion command-line interface."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def _app_callback(
         help="Show version and exit.",
     ),
 ) -> None:
-    """Mnemosyne — a local-first, Git-native, evidence-backed second brain."""
+    """Hermaion — a local-first, Git-native, evidence-backed second brain."""
 
 
 # ---------------------------------------------------------------------------
@@ -72,7 +72,7 @@ def _resolve_root(root: str | None) -> Path:
 
 @app.command()
 def init(
-    path: Path = typer.Argument(..., help="Directory to initialize the Mnemosyne instance in."),
+    path: Path = typer.Argument(..., help="Directory to initialize the Hermaion instance in."),
     environment: Literal["home", "work"] = typer.Option(
         "home",
         "--environment",
@@ -80,13 +80,13 @@ def init(
         help="Instance environment type.",
     ),
     name: str = typer.Option(
-        "Mnemosyne",
+        "Hermaion",
         "--name",
         "-n",
         help="Human-readable instance name.",
     ),
 ) -> None:
-    """Initialize a new Mnemosyne instance."""
+    """Initialize a new Hermaion instance."""
     target = path.resolve()
 
     # Refuse non-empty destination
@@ -218,7 +218,7 @@ def init(
             ["git", "add", "."], cwd=target, capture_output=True, check=True, env=git_env
         )
         subprocess.run(
-            ["git", "commit", "-m", "chore: initialize Mnemosyne instance"],
+            ["git", "commit", "-m", "chore: initialize Hermaion instance"],
             cwd=target,
             capture_output=True,
             check=True,
@@ -228,7 +228,7 @@ def init(
         typer.echo(f"Error: Failed to initialize Git repository: {exc}", err=True)
         raise typer.Exit(1)
 
-    typer.echo(f"Initialized Mnemosyne instance at {target}")
+    typer.echo(f"Initialized Hermaion instance at {target}")
     typer.echo(f"  Environment: {environment}")
     typer.echo(f"  Name: {name}")
     typer.echo("  Schema: 0.1")
@@ -245,10 +245,10 @@ def doctor(
     root: str | None = typer.Option(
         None,
         "--root",
-        help="Path to the Mnemosyne wiki root.",
+        help="Path to the Hermaion wiki root.",
     ),
 ) -> None:
-    """Inspect the health of a Mnemosyne instance."""
+    """Inspect the health of a Hermaion instance."""
     try:
         wiki_root = _resolve_root(root)
     except RootDiscoveryError as exc:
@@ -335,7 +335,7 @@ def lint(
     root: str | None = typer.Option(
         None,
         "--root",
-        help="Path to the Mnemosyne wiki root.",
+        help="Path to the Hermaion wiki root.",
     ),
     fmt: Literal["text", "json"] = typer.Option(
         "text",
@@ -343,7 +343,7 @@ def lint(
         help="Output format.",
     ),
 ) -> None:
-    """Validate a Mnemosyne instance (read-only)."""
+    """Validate a Hermaion instance (read-only)."""
     try:
         wiki_root = _resolve_root(root)
     except RootDiscoveryError as exc:
@@ -428,7 +428,7 @@ def origin_add(
     root: str | None = typer.Option(
         None,
         "--root",
-        help="Path to the Mnemosyne wiki root.",
+        help="Path to the Hermaion wiki root.",
     ),
 ) -> None:
     """Plan or apply adding a new origin.
@@ -524,7 +524,7 @@ def inspect(
     root: str | None = typer.Option(
         None,
         "--root",
-        help="Path to the Mnemosyne wiki root (for path validation).",
+        help="Path to the Hermaion wiki root (for path validation).",
     ),
     fmt: Literal["text", "json"] = typer.Option(
         "text",
@@ -588,7 +588,7 @@ def verify(
     root: str | None = typer.Option(
         None,
         "--root",
-        help="Path to the Mnemosyne wiki root.",
+        help="Path to the Hermaion wiki root.",
     ),
     fmt: Literal["text", "json"] = typer.Option(
         "text",
@@ -722,7 +722,7 @@ def ingest(
     root: str | None = typer.Option(
         None,
         "--root",
-        help="Path to the Mnemosyne wiki root.",
+        help="Path to the Hermaion wiki root.",
     ),
     fmt: Literal["text", "json"] = typer.Option(
         "text",
@@ -862,7 +862,7 @@ def apply_plan_cmd(
     root: str | None = typer.Option(
         None,
         "--root",
-        help="Path to the Mnemosyne wiki root.",
+        help="Path to the Hermaion wiki root.",
     ),
 ) -> None:
     """Apply a saved ingestion plan to the live wiki.
