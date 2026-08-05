@@ -1,4 +1,4 @@
-"""Core Mnemosyne Pydantic models for knowledge pages, project pages, and source registry."""
+"""Core Hermaion Pydantic models for knowledge pages, project pages, and source registry."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from mnemosyne.errors import ValidationError
-from mnemosyne.path_safety import PathSafetyError
+from hermaion.errors import ValidationError
+from hermaion.path_safety import PathSafetyError
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -117,13 +117,13 @@ def _validate_related_path(value: str) -> str:
 
     This performs static checks only (no filesystem access).  Full
     filesystem-level checks (symlinks, containment) are done in
-    :func:`mnemosyne.path_safety.validate_repo_relative_path`.
+    :func:`hermaion.path_safety.validate_repo_relative_path`.
     """
     if not isinstance(value, str):
         raise ValueError(f"Related path must be a string, got {type(value).__name__}")
     # Delegate to the shared static validator
     try:
-        from mnemosyne.path_safety import _validate_static
+        from hermaion.path_safety import _validate_static
 
         _validate_static(value, label="related path")
     except PathSafetyError as exc:
@@ -137,7 +137,7 @@ def _validate_related_path(value: str) -> str:
 
 
 class KnowledgePage(BaseModel):
-    """Mnemosyne knowledge page model."""
+    """Hermaion knowledge page model."""
 
     title: str = Field(min_length=1)
     type: KnowledgeType
@@ -257,7 +257,7 @@ class KnowledgePage(BaseModel):
 
 
 class ProjectPage(BaseModel):
-    """Mnemosyne project page model."""
+    """Hermaion project page model."""
 
     title: str = Field(min_length=1)
     type: Literal["project"] = "project"
@@ -414,7 +414,7 @@ class SourceRecord(BaseModel):
             raise ValueError(f"Source path must be repository-relative under raw/, got '{v}'")
         # Use static checks from path_safety
         try:
-            from mnemosyne.path_safety import _validate_static
+            from hermaion.path_safety import _validate_static
 
             _validate_static(v, label="source path")
         except PathSafetyError as exc:

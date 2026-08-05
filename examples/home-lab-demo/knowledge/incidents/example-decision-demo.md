@@ -17,7 +17,7 @@ Example synthetic decision to adopt a specific approach for demonstration purpos
 
 ## Context
 
-This is a fictional decision page used to demonstrate Mnemosyne decision-page structure.
+This is a fictional decision page used to demonstrate Hermaion decision-page structure.
 
 ## Consequences
 

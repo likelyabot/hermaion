@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Mnemosyne, please report it responsibly:
+If you discover a security vulnerability in Hermaion, please report it responsibly:
 
 1. **Do not** open a public issue
 2. Send a detailed report to the project maintainer
@@ -25,9 +25,9 @@ If you discover a security vulnerability in Mnemosyne, please report it responsi
 
 ## Security features
 
-Mnemosyne includes the following security mechanisms (some in later phases):
+Hermaion includes the following security mechanisms (some in later phases):
 
-- **Read-only lint**: `mnemosyne lint` never modifies files
+- **Read-only lint**: `hermaion lint` never modifies files
 - **Configuration validation**: Invalid configurations are rejected
 - **Path validation**: Source paths must be under `raw/`, absolute paths and traversal are rejected
 - **Clean-repository requirement**: Automated writes require a clean Git state (Phase 2+)

@@ -8,20 +8,20 @@ from pathlib import Path
 
 
 def test_help_command() -> None:
-    """A01: mnemosyne --help succeeds."""
+    """A01: hermaion --help succeeds."""
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "--help"],
+        [sys.executable, "-m", "hermaion", "--help"],
         capture_output=True,
         text=True,
     )
     assert result.returncode == 0
-    assert "mnemosyne" in result.stdout.lower() or "second brain" in result.stdout.lower()
+    assert "hermaion" in result.stdout.lower() or "second brain" in result.stdout.lower()
 
 
 def test_version_command() -> None:
-    """A01: mnemosyne --version prints version."""
+    """A01: hermaion --version prints version."""
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "--version"],
+        [sys.executable, "-m", "hermaion", "--version"],
         capture_output=True,
         text=True,
     )
@@ -33,7 +33,7 @@ def test_init_home(tmp_path: Path) -> None:
     """A02: Initialize a home instance."""
     wiki = tmp_path / "home-wiki"
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki), "--environment", "home"],
+        [sys.executable, "-m", "hermaion", "init", str(wiki), "--environment", "home"],
         capture_output=True,
         text=True,
     )
@@ -66,7 +66,7 @@ def test_init_work(tmp_path: Path) -> None:
     """A02: Initialize a work instance."""
     wiki = tmp_path / "work-wiki"
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki), "--environment", "work"],
+        [sys.executable, "-m", "hermaion", "init", str(wiki), "--environment", "work"],
         capture_output=True,
         text=True,
     )
@@ -83,7 +83,7 @@ def test_init_refuses_nonempty(tmp_path: Path) -> None:
     wiki.mkdir()
     (wiki / "existing_file.txt").write_text("data")
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki)],
+        [sys.executable, "-m", "hermaion", "init", str(wiki)],
         capture_output=True,
         text=True,
     )
@@ -95,7 +95,7 @@ def test_init_git_clean(tmp_path: Path) -> None:
     """A02: Initialized repo is clean."""
     wiki = tmp_path / "clean-wiki"
     subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki)],
+        [sys.executable, "-m", "hermaion", "init", str(wiki)],
         capture_output=True,
         text=True,
     )
@@ -112,12 +112,12 @@ def test_doctor_on_initialized_wiki(tmp_path: Path) -> None:
     """A02: doctor works on an initialized wiki."""
     wiki = tmp_path / "wiki"
     subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki)],
+        [sys.executable, "-m", "hermaion", "init", str(wiki)],
         capture_output=True,
         text=True,
     )
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "doctor", "--root", str(wiki)],
+        [sys.executable, "-m", "hermaion", "doctor", "--root", str(wiki)],
         capture_output=True,
         text=True,
     )
@@ -129,12 +129,12 @@ def test_lint_on_initialized_wiki(tmp_path: Path) -> None:
     """B01: Lint passes on a valid initialized wiki."""
     wiki = tmp_path / "wiki"
     subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "init", str(wiki)],
+        [sys.executable, "-m", "hermaion", "init", str(wiki)],
         capture_output=True,
         text=True,
     )
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "lint", "--root", str(wiki)],
+        [sys.executable, "-m", "hermaion", "lint", "--root", str(wiki)],
         capture_output=True,
         text=True,
     )
@@ -144,10 +144,10 @@ def test_lint_on_initialized_wiki(tmp_path: Path) -> None:
 def test_doctor_no_root_fails() -> None:
     """A04/A05: doctor fails without a valid root."""
     result = subprocess.run(
-        [sys.executable, "-m", "mnemosyne", "doctor"],
+        [sys.executable, "-m", "hermaion", "doctor"],
         capture_output=True,
         text=True,
-        env={"MNEMOSYNE_ROOT": ""},
+        env={"HERMAION_ROOT": ""},
     )
     # Should fail because no valid root can be discovered
     assert result.returncode != 0

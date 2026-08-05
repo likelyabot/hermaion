@@ -16,13 +16,13 @@ from pathlib import Path
 
 import pytest
 
-from mnemosyne.config import generate_config, write_config
-from mnemosyne.lint import Severity, lint_root
-from mnemosyne.models import (
+from hermaion.config import generate_config, write_config
+from hermaion.lint import Severity, lint_root
+from hermaion.models import (
     _validate_source_id,
     _validate_transaction_id,
 )
-from mnemosyne.path_safety import PathSafetyError, validate_repo_relative_path
+from hermaion.path_safety import PathSafetyError, validate_repo_relative_path
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -330,7 +330,7 @@ Content.
         assert len(source_errors) >= 1
 
     def test_lint_exits_nonzero_on_missing_evidence(self, tmp_path: Path) -> None:
-        """Integration: mnemosyne lint exits nonzero when evidence is missing."""
+        """Integration: hermaion lint exits nonzero when evidence is missing."""
         import subprocess
         import sys
 
@@ -354,7 +354,7 @@ Content.
         (wiki / "knowledge" / "services" / "test.md").write_text(page_content)
 
         result = subprocess.run(
-            [sys.executable, "-m", "mnemosyne", "lint", "--root", str(wiki)],
+            [sys.executable, "-m", "hermaion", "lint", "--root", str(wiki)],
             capture_output=True,
             text=True,
         )

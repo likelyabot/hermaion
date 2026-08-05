@@ -17,7 +17,7 @@ class TestInitFailureInjections:
         # and that the resulting repo passes lint.
         from typer.testing import CliRunner
 
-        from mnemosyne.cli import app
+        from hermaion.cli import app
 
         runner = CliRunner()
         result = runner.invoke(app, ["init", str(tmp_path), "--environment", "home"])
@@ -37,7 +37,7 @@ class TestInitGeneratedLint:
     def test_init_home_environment(self, tmp_path: Path) -> None:
         from typer.testing import CliRunner
 
-        from mnemosyne.cli import app
+        from hermaion.cli import app
 
         runner = CliRunner()
         result = runner.invoke(
@@ -51,7 +51,7 @@ class TestInitGeneratedLint:
     def test_init_work_environment(self, tmp_path: Path) -> None:
         from typer.testing import CliRunner
 
-        from mnemosyne.cli import app
+        from hermaion.cli import app
 
         runner = CliRunner()
         result = runner.invoke(
@@ -69,7 +69,7 @@ class TestInitGeneratedLint:
         # only after lint passes.
         from typer.testing import CliRunner
 
-        from mnemosyne.cli import app
+        from hermaion.cli import app
 
         runner = CliRunner()
         result = runner.invoke(app, ["init", str(tmp_path), "--environment", "home"])

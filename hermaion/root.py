@@ -1,13 +1,15 @@
-"""Mnemosyne root discovery and marker validation."""
+"""Hermaion root discovery and marker validation."""
 
 from __future__ import annotations
 
+import os
 import subprocess
+import warnings
 from pathlib import Path
 
-from mnemosyne.errors import RootDiscoveryError
+from hermaion.errors import RootDiscoveryError
 
-# Required markers that identify a valid Mnemosyne instance.
+# Required markers that identify a valid Hermaion instance.
 REQUIRED_MARKERS: list[str] = [
     "config.yaml",
     "platform/VERSION",
@@ -51,33 +53,44 @@ def _git_toplevel(cwd: Path | None = None) -> Path | None:
 
 
 def discover_root(explicit_root: Path | None = None) -> Path:
-    """Discover a valid Mnemosyne wiki root.
+    """Discover a valid Hermaion wiki root.
 
-    Priority:
+    Resolution precedence:
     1. Explicit ``--root`` argument.
-    2. ``MNEMOSYNE_ROOT`` environment variable.
-    3. Git ``--show-toplevel``.
-    4. Fail with a clear error.
+    2. ``HERMAION_ROOT`` environment variable.
+    3. ``MNEMOSYNE_ROOT`` environment variable (deprecated, emits warning).
+    4. Git ``--show-toplevel``.
+    5. Fail with a clear error.
 
     A candidate is valid only when all required markers are present.
     An explicit candidate that fails validation does **not** fall back.
     """
-    import os
-
     candidates: list[tuple[Path, bool]] = []
 
     # 1. Explicit root
     if explicit_root is not None:
         candidates.append((explicit_root.resolve(), True))
 
-    # 2. Environment variable
-    env_root = os.environ.get("MNEMOSYNE_ROOT")
+    # 2. HERMAION_ROOT
+    env_root = os.environ.get("HERMAION_ROOT")
     if env_root:
         resolved = Path(env_root).resolve()
         if not candidates or candidates[0][0] != resolved:
             candidates.append((resolved, True))
+    else:
+        # 3. MNEMOSYNE_ROOT (deprecated)
+        legacy_root = os.environ.get("MNEMOSYNE_ROOT")
+        if legacy_root:
+            warnings.warn(
+                "MNEMOSYNE_ROOT is deprecated; use HERMAION_ROOT instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            resolved = Path(legacy_root).resolve()
+            if not candidates or candidates[0][0] != resolved:
+                candidates.append((resolved, True))
 
-    # 3. Git toplevel
+    # 4. Git toplevel
     git_root = _git_toplevel()
     if git_root is not None:
         if not candidates or candidates[-1][0] != git_root:
@@ -85,8 +98,8 @@ def discover_root(explicit_root: Path | None = None) -> Path:
 
     if not candidates:
         raise RootDiscoveryError(
-            "Cannot discover Mnemosyne root: no explicit root, MNEMOSYNE_ROOT not set, "
-            "and no Git repository found in ancestors."
+            "Cannot discover Hermaion root: no explicit root, "
+            "HERMAION_ROOT not set, and no Git repository found in ancestors."
         )
 
     # Try candidates in order
@@ -97,7 +110,7 @@ def discover_root(explicit_root: Path | None = None) -> Path:
             return candidate
 
         error = RootDiscoveryError(
-            f"Candidate root {candidate} is not a valid Mnemosyne wiki "
+            f"Candidate root {candidate} is not a valid Hermaion wiki "
             f"(missing: {', '.join(str(p.name) for p in missing)})",
             missing_markers=missing,
         )

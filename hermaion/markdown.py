@@ -1,4 +1,4 @@
-"""Markdown frontmatter parsing for Mnemosyne pages."""
+"""Markdown frontmatter parsing for Hermaion pages."""
 
 from __future__ import annotations
 

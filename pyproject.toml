@@ -3,10 +3,10 @@ requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["mnemosyne*"]
+include = ["hermaion*"]
 
 [project]
-name = "mnemosyne"
+name = "hermaion"
 version = "0.1.0a1"
 description = "A local-first, Git-native, evidence-backed second brain for Hermes"
 readme = "README.md"
@@ -25,11 +25,14 @@ dev = [
     "pytest-cov>=5",
     "ruff>=0.6",
     "mypy>=1.11",
-    "types-PyYAML>=6.0.12",
+]
+secret-scanning = [
+    "detect-secrets>=1.5",
 ]
 
 [project.scripts]
-mnemosyne = "mnemosyne.cli:app"
+hermaion = "hermaion.cli:app"
+mnemosyne = "hermaion.cli:app"  # backward compat, deprecated
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

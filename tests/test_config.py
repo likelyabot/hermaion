@@ -6,19 +6,19 @@ from pathlib import Path
 
 import pytest
 
-from mnemosyne.config import (
+from hermaion.config import (
     generate_config,
     load_config,
     write_config,
 )
-from mnemosyne.errors import ConfigError
+from hermaion.errors import ConfigError
 
 
 def test_valid_home_config(valid_config_dir: Path) -> None:
     """Load a valid home configuration."""
     config = load_config(valid_config_dir)
     assert config.environment == "home"
-    assert config.mnemosyne_version == "0.1.0-alpha"
+    assert config.hermaion_version == "0.1.0-alpha"
 
 
 def test_valid_work_config(valid_work_config_dir: Path) -> None:
@@ -89,7 +89,7 @@ def test_roundtrip(tmp_path: Path) -> None:
     loaded = load_config(tmp_path)
     assert loaded.environment == config.environment
     assert loaded.instance_name == config.instance_name
-    assert loaded.mnemosyne_version == config.mnemosyne_version
+    assert loaded.hermaion_version == config.hermaion_version
 
 
 @pytest.fixture()

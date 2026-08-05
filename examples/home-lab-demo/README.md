@@ -1,6 +1,6 @@
 # Home Lab Demo
 
-Mnemosyne instance — home environment.
+Hermaion instance — home environment.
 
 This is a synthetic example instance for demonstration purposes. It contains fictional data and no real system information.
 

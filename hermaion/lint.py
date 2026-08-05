@@ -1,4 +1,4 @@
-"""Read-only lint engine for Mnemosyne instances."""
+"""Read-only lint engine for Hermaion instances."""
 
 from __future__ import annotations
 
@@ -11,17 +11,17 @@ from pathlib import Path
 
 import yaml
 
-from mnemosyne.config import load_config
-from mnemosyne.errors import ValidationError
-from mnemosyne.markdown import parse_frontmatter
-from mnemosyne.models import (
+from hermaion.config import load_config
+from hermaion.errors import ValidationError
+from hermaion.markdown import parse_frontmatter
+from hermaion.models import (
     KnowledgePage,
     ProjectPage,
     SourceRegistry,
     _validate_related_path,
     validate_project_archive_status,
 )
-from mnemosyne.path_safety import PathSafetyError, validate_repo_relative_path
+from hermaion.path_safety import PathSafetyError, validate_repo_relative_path
 
 # ---------------------------------------------------------------------------
 # Diagnostic model

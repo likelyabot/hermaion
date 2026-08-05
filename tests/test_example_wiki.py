@@ -7,7 +7,7 @@ import hashlib
 import yaml
 from typer.testing import CliRunner
 
-from mnemosyne.cli import app
+from hermaion.cli import app
 
 EXAMPLE_WIKI_ROOT = (
     __import__("pathlib").Path(__file__).resolve().parent.parent / "examples" / "home-lab-demo"
