@@ -498,3 +498,61 @@ class TestNewRepositoryBehavior:
         raw = (wiki / "config.yaml").read_text()
         assert "hermaion_version" in raw
         assert "mnemosyne_version" not in raw
+
+
+# ---------------------------------------------------------------------------
+# Exception hierarchy backward compat
+# ---------------------------------------------------------------------------
+
+
+class TestExceptionHierarchy:
+    """Test that MnemosyneError alias works for backward compatibility."""
+
+    def test_mnemosyne_error_is_hermaion_error(self) -> None:
+        """MnemosyneError is an alias to HermaionError (same object)."""
+        from hermaion.errors import HermaionError, MnemosyneError
+
+        assert MnemosyneError is HermaionError
+
+    def test_catch_mnemosyne_error_catches_hermaion_exceptions(self) -> None:
+        """Existing code catching MnemosyneError still catches Hermaion exceptions."""
+        from hermaion.errors import ConfigError, HermaionError, MnemosyneError, ValidationError
+
+        # All new exceptions inherit from HermaionError
+        assert issubclass(ConfigError, HermaionError)
+        assert issubclass(ValidationError, HermaionError)
+
+        # Catching MnemosyneError still works
+        try:
+            raise ConfigError("test")
+        except MnemosyneError as exc:
+            assert str(exc) == "test"
+
+        try:
+            raise ValidationError("test")
+        except MnemosyneError as exc:
+            assert str(exc) == "test"
+
+    def test_hermaion_error_catches_all_exceptions(self) -> None:
+        """HermaionError catches all Hermaion-specific exceptions."""
+        from hermaion.errors import (
+            ConfigError,
+            HermaionError,
+            InitError,
+            LintError,
+            RootDiscoveryError,
+            ValidationError,
+        )
+
+        for exc_cls in (RootDiscoveryError, ConfigError, ValidationError, InitError, LintError):
+            try:
+                raise exc_cls("test")
+            except HermaionError as exc:
+                assert str(exc) == "test"
+
+    def test_mnemosyne_error_import_still_works(self) -> None:
+        """Existing code can still import MnemosyneError."""
+        from hermaion.errors import MnemosyneError
+
+        assert MnemosyneError is not None
+        assert issubclass(MnemosyneError, Exception)

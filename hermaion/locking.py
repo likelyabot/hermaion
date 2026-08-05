@@ -24,10 +24,10 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
-from hermaion.errors import MnemosyneError
+from hermaion.errors import HermaionError
 
 
-class LockAcquisitionError(MnemosyneError):
+class LockAcquisitionError(HermaionError):
     """Raised when the repository lock cannot be acquired."""
 
 

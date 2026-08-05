@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Mnemosyne will be documented in this file.
+All notable changes to Hermaion will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
@@ -12,22 +12,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Phase 2B: Transaction engine — BEGIN/COMMIT/ROLLBACK with file-based locking,
   append-only transaction log, and journal-based rollback. Production ingestion
   no longer requires ``--dry-run``; the CLI now supports both single-command
-  (``mnemosyne source ingest <file> --origin <id>``) and two-phase workflows
-  (``mnemosyne source ingest --dry-run --format json > plan.json`` followed by
-  ``mnemosyne apply plan.json``).
+  (``hermaion source ingest <file> --origin <id>``) and two-phase workflows
+  (``hermaion source ingest --dry-run --format json > plan.json`` followed by
+  ``hermaion apply plan.json``).
 - Repository locking: File-based lock in ``.mnemosyne/transaction.lock`` with
   timeout, stale-lock detection (default 1-hour threshold), and context manager.
   Prevents concurrent transactions from corrupting the repository.
 - Transaction log: Append-only ``raw/.transactions.yaml`` audit trail recording
   transaction ID, timestamps, actions, and registry hashes before/after.
   Provides idempotency — re-applying a committed transaction is a no-op.
-- Transaction engine (``mnemosyne.transaction``): ``plan_and_apply()`` for single-command
+- Transaction engine (``hermaion.transaction``): ``plan_and_apply()`` for single-command
   ingestion and ``apply_plan()`` for explicit two-phase application. Implements
   v4.1.1 transaction safety: clean Git index requirement, stale plan detection
   via registry hash, proposed registry validation, backup-and-rollback on failure,
   and Git-based audit commits.
 - CLI: Lifted ``--dry-run`` gates on ``origin add`` and ``source ingest`` commands.
-  Added ``mnemosyne apply <plan.json>`` for explicit plan approval workflows.
+  Added ``hermaion apply <plan.json>`` for explicit plan approval workflows.
 - 37 new tests covering locking (10 tests), transaction log (10 tests), and
   transaction engine (17 tests). Total test count: 361 passing.
 - ``.mnemosyne/`` added to ``.gitignore`` to prevent lock files from polluting Git.
@@ -58,7 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Secret preflight scanning: integrates ``detect-secrets`` (optional dependency).
   Text-like content scanned, binary skipped, findings report category/file/line
   without exposing secret values. High-confidence findings reject the plan.
-- CLI commands: ``mnemosyne source inspect``, ``source verify``,
+- CLI commands: ``hermaion source inspect``, ``source verify``,
   ``source ingest``, ``origin add``, ``apply``.
   Production ingestion uses the transaction engine (Phase 2B).
 - 159 new tests covering scenarios C01–C08 and Phase 2A safety edge cases:

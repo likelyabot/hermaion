@@ -23,7 +23,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hermaion.errors import MnemosyneError, ValidationError
+from hermaion.errors import HermaionError, ValidationError
 from hermaion.identifiers import ClockProvider, RandomProvider, SystemClock, SystemRandom
 from hermaion.ingestion import (
     IngestionPlanner,
@@ -38,7 +38,7 @@ from hermaion.registry import compute_registry_sha256, load_registry, verify_sou
 from hermaion.transaction_log import append_transaction, is_transaction_applied
 
 
-class TransactionError(MnemosyneError):
+class TransactionError(HermaionError):
     """A transaction failed and was rolled back."""
 
 
